@@ -5,6 +5,7 @@ A small demo repository for experimenting with lightweight agent workflows.
 ## Contents
 
 - `agents/demo-workflow.md` - a simple multi-agent workflow example.
+- `agents/devin-workflow.md` - workflow for assigning tasks to Devin.
 - `agents/application-fill-agents/` - two Python application-fill agents:
   a deterministic failing browser filler and a Promptetheus-wrapped repair
   agent.

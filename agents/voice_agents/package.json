@@ -1,0 +1,14 @@
+{
+  "name": "voice-agents",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Voice-powered orb wired to a Deepgram Voice Agent (listen -> think -> speak), via a local WS proxy.",
+  "scripts": {
+    "start": "node voice-proxy.mjs"
+  },
+  "dependencies": {
+    "@deepgram/sdk": "^5.4.0",
+    "ws": "^8.18.0"
+  }
+}
