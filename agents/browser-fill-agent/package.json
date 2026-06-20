@@ -1,0 +1,9 @@
+{
+  "name": "browser-fill-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types tests/ashby-fill.test.ts && node --experimental-strip-types tests/lever-fill.test.ts && node --experimental-strip-types tests/form-engine.test.ts"
+  }
+}

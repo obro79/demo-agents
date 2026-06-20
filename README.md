@@ -5,6 +5,11 @@ A small demo repository for experimenting with lightweight agent workflows.
 ## Contents
 
 - `agents/demo-workflow.md` - a simple multi-agent workflow example.
+- `agents/application-fill-agents/` - two Python application-fill agents:
+  a deterministic failing browser filler and a Promptetheus-wrapped repair
+  agent.
+- `agents/browser-fill-agent/` - standalone extraction of the job-application
+  browser fill agent from `recruitttt/recruit-main`.
 - `AGENTS.md` - repo-local working instructions for coding agents.
 
 ## Goal
