@@ -39,6 +39,33 @@ agent replies. Click again to end. Barge-in works: talk while it's speaking and 
 Edit the `SETTINGS` object at the top of `voice-proxy.mjs` to change the prompt, greeting, or models
 (`listen` = `flux-general-en`, `think` = `gemini-3.1-flash-lite`, `speak` = `aura-2-odysseus-en`).
 
+## Interruption Guard (Promptetheus Remediation)
+
+After incident `inc_voice_false_success` (session `ses_voice_refund_false_success`),
+where `refund-voice-agent@3.2.0` treated a conversational ending as goal
+completion without reclassifying intent, an interruption guard was added to the
+voice agent's system prompt.
+
+**Root cause (source agent):** The agent did not reclassify intent after the
+user's correction, continued the order-status flow, and treated a conversational
+ending as goal completion.
+
+**Guard applied here:** The `think.prompt` in `voice-proxy.mjs` now includes an
+`INTERRUPTION GUARD` clause that requires the agent to:
+
+1. Reclassify intent immediately when the user corrects or redirects.
+2. Never continue a previous conversational flow after an interruption.
+3. Never treat a conversational ending as goal completion unless the user
+   explicitly confirms the outcome.
+
+This is a prompt-level guard — it does not add runtime code, keeping the change
+demo-safe and minimal. The existing barge-in support (`UserStartedSpeaking`
+stops playback in `app.js`) already handles the audio-level interruption; this
+guard addresses the intent-level gap.
+
+**Validation:** `node --check voice-proxy.mjs` confirms the module still parses
+correctly after the prompt change.
+
 ## Notes
 
 - One Node process serves the page and the WebSocket bridge on the same port (`PORT`, default 3101).
