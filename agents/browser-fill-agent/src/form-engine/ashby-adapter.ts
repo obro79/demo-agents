@@ -52,13 +52,18 @@ export function ashbySnapshotToFormIR(args: {
 }
 
 export function ashbyResultToSubmissionResult(result: AshbyFormFillResult): SubmissionResult {
+  const hasConfirmationEvidence =
+    result.outcome === "confirmed" &&
+    result.submissionEvidence.details.length > 0;
   const status = (() => {
+    if (result.outcome === "confirmed" && !hasConfirmationEvidence) return "likely_submitted" as const;
     if (result.outcome === "confirmed") return "confirmed" as const;
     if (result.outcome === "ambiguous" && result.submitAttempted) return "likely_submitted" as const;
     if (result.outcome === "blocked_before_submit") return "needs_human_review" as const;
     return "failed" as const;
   })();
   const confidence = (() => {
+    if (result.outcome === "confirmed" && !hasConfirmationEvidence) return 0.6;
     if (result.outcome === "confirmed") return 0.99;
     if (result.outcome === "ambiguous" && result.submitAttempted) return 0.55;
     if (result.outcome === "blocked_before_submit") return 0.2;

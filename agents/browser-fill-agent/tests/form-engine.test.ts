@@ -210,4 +210,13 @@ assert.equal(confirmed.status, "confirmed");
 assert.equal(confirmed.confidence, 0.99);
 assert.equal(confirmed.evidence.successText?.[0], "successfully submitted");
 
+// Replay guard: outcome "confirmed" with empty evidence details is downgraded
+const falseSuccessResult: AshbyFormFillResult = {
+  ...confirmedAshbyResult,
+  submissionEvidence: { outcome: "confirmed", details: [], url: confirmedAshbyResult.targetUrl },
+};
+const guardedResult = ashbyResultToSubmissionResult(falseSuccessResult);
+assert.equal(guardedResult.status, "likely_submitted", "replay guard must downgrade confirmed with no evidence");
+assert.ok(guardedResult.confidence < 0.99, "replay guard must lower confidence");
+
 console.log("Form engine tests passed");

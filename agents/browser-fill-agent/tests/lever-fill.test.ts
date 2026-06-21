@@ -255,4 +255,17 @@ const browserbaseHcaptchaTimeout = leverResultToSubmissionResult({
 assert.equal(browserbaseHcaptchaTimeout.status, "failed");
 assert.equal(browserbaseHcaptchaTimeout.failureCategory, "failed_captcha_or_bot_challenge");
 
+// Replay guard: Lever outcome "confirmed" with empty evidence details is downgraded
+const leverConfirmedNoEvidence: LeverFormFillResult = {
+  ...blockedByCaptcha,
+  outcome: "confirmed",
+  submitAttempted: true,
+  submitCompleted: true,
+  submissionEvidence: { outcome: "confirmed", details: [], url: normalized.normalizedUrl },
+  blockers: [],
+};
+const leverGuarded = leverResultToSubmissionResult(leverConfirmedNoEvidence);
+assert.equal(leverGuarded.status, "likely_submitted", "lever replay guard must downgrade confirmed with no evidence");
+assert.ok(leverGuarded.confidence < 0.99, "lever replay guard must lower confidence");
+
 console.log("Lever fill tests passed");
