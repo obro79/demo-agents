@@ -5,6 +5,7 @@ import { runLeverFormFillOnPage } from "../lever-fill/browser.ts";
 import { leverResultToSubmissionResult, leverSnapshotToFormIR } from "./lever-adapter.ts";
 import { isBrowserbaseCaptchaSolvingEnabled } from "../runtime.ts";
 import { findBrainstormedAnswer } from "./brainstorm-matcher.ts";
+import { applyReplayGuard } from "./replay-guard.ts";
 import type {
   ApplicationJobInput,
   EvidenceBundle,
@@ -70,7 +71,7 @@ export async function runFormAutomation(args: RunFormAutomationArgs): Promise<Ru
       companySlug: rawResult.companySlug,
       postingId: rawResult.postingId,
     });
-    const submission = leverResultToSubmissionResult(rawResult);
+    const submission = applyReplayGuard(leverResultToSubmissionResult(rawResult));
 
     return {
       provider,
@@ -102,7 +103,7 @@ export async function runFormAutomation(args: RunFormAutomationArgs): Promise<Ru
     targetUrl: rawResult.targetUrl,
     organizationSlug: rawResult.organizationSlug,
   });
-  const submission = ashbyResultToSubmissionResult(rawResult);
+  const submission = applyReplayGuard(ashbyResultToSubmissionResult(rawResult));
 
   return {
     provider,

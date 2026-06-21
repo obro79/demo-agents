@@ -72,3 +72,28 @@ npm test --prefix agents/browser-fill-agent
 
 The tests use Node's built-in experimental TypeScript stripping, so there are no
 local package dependencies to install.
+
+## Promptetheus Remediation — Replay Guard
+
+**Incident:** `inc_voice_false_success` · **Session:** `ses_voice_refund_false_success`
+**Source agent:** `refund-voice-agent@3.2.0`
+
+### Root Cause
+
+The source agent did not reclassify user intent after the user issued a
+correction mid-flow.  It continued executing the original order-status path and
+treated a conversational closing phrase as goal completion, producing a false
+success outcome with no verifiable confirmation evidence.
+
+### Browser Fill Agent Remediation
+
+`applyReplayGuard` (in `src/form-engine/replay-guard.ts`) is applied to every
+`SubmissionResult` returned by `runFormAutomation`.  It enforces two rules:
+
+1. A `confirmed` outcome **must** include non-empty `successText` evidence.
+   Without it, the result is downgraded to `needs_human_review`.
+2. A `likely_submitted` outcome is downgraded when `submitCompleted` is false —
+   the agent must not report probable success for an incomplete submission.
+
+Both downgrades annotate the evidence bundle with a `replay_guard:` note so the
+signal is visible in downstream logs and Promptetheus session replays.

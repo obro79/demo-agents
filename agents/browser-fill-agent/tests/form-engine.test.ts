@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  applyReplayGuard,
   ashbyResultToSubmissionResult,
   ashbySnapshotToFormIR,
   buildAnswerDecision,
@@ -12,6 +13,7 @@ import {
   normalizeFormText,
   validationLabelMatchesQuestion,
   type QuestionIR,
+  type SubmissionResult,
 } from "../src/form-engine/index.ts";
 import {
   buildAshbyQuestionNodes,
@@ -209,5 +211,58 @@ const confirmed = ashbyResultToSubmissionResult(confirmedAshbyResult);
 assert.equal(confirmed.status, "confirmed");
 assert.equal(confirmed.confidence, 0.99);
 assert.equal(confirmed.evidence.successText?.[0], "successfully submitted");
+
+// --- Replay guard tests (inc_voice_false_success remediation) ---
+
+const baseResult: SubmissionResult = {
+  status: "confirmed",
+  provider: "ashby",
+  confidence: 0.99,
+  submitAttempted: true,
+  submitCompleted: true,
+  evidence: {
+    finalUrl: "https://jobs.ashbyhq.com/acme/123/application",
+    successText: ["successfully submitted"],
+    notes: [],
+  },
+};
+
+// Confirmed with success text → unchanged
+const guardedGood = applyReplayGuard(baseResult);
+assert.equal(guardedGood.status, "confirmed");
+assert.equal(guardedGood.confidence, 0.99);
+
+// Confirmed without success text → downgraded
+const falseSuccess: SubmissionResult = {
+  ...baseResult,
+  evidence: { ...baseResult.evidence, successText: [] },
+};
+const guardedFalse = applyReplayGuard(falseSuccess);
+assert.equal(guardedFalse.status, "needs_human_review");
+assert.ok(guardedFalse.confidence <= 0.3);
+assert.ok(
+  guardedFalse.evidence.notes?.some((n) => n.includes("replay_guard")),
+);
+
+// likely_submitted but submit not completed → downgraded
+const likelyButIncomplete: SubmissionResult = {
+  ...baseResult,
+  status: "likely_submitted",
+  confidence: 0.55,
+  submitCompleted: false,
+};
+const guardedLikely = applyReplayGuard(likelyButIncomplete);
+assert.equal(guardedLikely.status, "needs_human_review");
+assert.ok(guardedLikely.confidence <= 0.2);
+
+// failed result → unchanged
+const failedResult: SubmissionResult = {
+  ...baseResult,
+  status: "failed",
+  confidence: 0.1,
+  evidence: { ...baseResult.evidence, successText: [] },
+};
+const guardedFailed = applyReplayGuard(failedResult);
+assert.equal(guardedFailed.status, "failed");
 
 console.log("Form engine tests passed");
