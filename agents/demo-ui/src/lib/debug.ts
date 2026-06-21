@@ -14,3 +14,14 @@ export async function isDebugMode(searchParams?: Promise<SearchParams>) {
 
   return debug === "1" || debug === "true";
 }
+
+export async function isRecordMode(searchParams?: Promise<SearchParams>) {
+  const params = searchParams ? await searchParams : undefined;
+  const record = params?.record;
+
+  if (Array.isArray(record)) {
+    return record.includes("1") || record.includes("true");
+  }
+
+  return record === "1" || record === "true";
+}

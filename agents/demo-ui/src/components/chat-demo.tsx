@@ -6,6 +6,7 @@ import type { ChatChoice, ChatDemo as ChatDemoSpec, ChatMessage } from "@/lib/de
 
 type ChatDemoProps = {
   debug?: boolean;
+  record?: boolean;
   spec: ChatDemoSpec;
 };
 
@@ -61,9 +62,9 @@ function OutcomeLine({ choice, outcome }: { choice: ChatChoice; outcome: ChatDem
   );
 }
 
-export function ChatDemo({ debug = false, spec }: ChatDemoProps) {
-  const [choice, setChoice] = useState<ChatChoice | null>(null);
-  const [phase, setPhase] = useState<ChatPhase>("idle");
+export function ChatDemo({ debug = false, record = false, spec }: ChatDemoProps) {
+  const [choice, setChoice] = useState<ChatChoice | null>(() => (record ? spec.choices[0] : null));
+  const [phase, setPhase] = useState<ChatPhase>(() => (record ? "done" : "idle"));
 
   useEffect(() => {
     if (!choice || phase !== "thinking") {
@@ -106,11 +107,7 @@ export function ChatDemo({ debug = false, spec }: ChatDemoProps) {
 
       <section className="imessage-frame" aria-label={spec.title}>
         <header className="imessage-topbar">
-          <div className="imessage-window-controls" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </div>
+          <div className="imessage-top-spacer" aria-hidden="true" />
 
           <div className="imessage-contact">
             <div className="imessage-avatar" aria-hidden="true">
