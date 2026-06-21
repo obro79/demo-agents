@@ -39,6 +39,36 @@ agent replies. Click again to end. Barge-in works: talk while it's speaking and 
 Edit the `SETTINGS` object at the top of `voice-proxy.mjs` to change the prompt, greeting, or models
 (`listen` = `flux-general-en`, `think` = `gemini-3.1-flash-lite`, `speak` = `aura-2-odysseus-en`).
 
+## Interruption Guard (Promptetheus Remediation)
+
+After incident `inc_voice_false_success` (session `ses_voice_refund_false_success`),
+where `refund-voice-agent@3.2.0` treated a conversational ending as goal
+completion without reclassifying intent, an interruption guard was added to the
+voice agent's system prompt.
+
+**Root cause (source agent):** The agent did not reclassify intent after the
+user's correction, continued the order-status flow, and treated a conversational
+ending as goal completion.
+
+**Guard applied here:** The `SETTINGS.agent.think.prompt` in `voice-proxy.mjs`
+now includes an `INTERRUPTION GUARD` directive that requires the agent to:
+
+1. Reclassify intent immediately when the user corrects or redirects.
+2. Never continue a previous conversational flow after a correction.
+3. Never treat a conversational ending as goal completion without explicit user
+   confirmation of the outcome.
+
+This ensures the voice agent's barge-in path (user speaks over the agent) triggers
+intent re-evaluation rather than being absorbed into the existing flow.
+
+### Validation
+
+Verify the guard text is present in the prompt:
+
+```bash
+grep -q "INTERRUPTION GUARD" agents/voice_agents/voice-proxy.mjs && echo "PASS: interruption guard present" || echo "FAIL: guard missing"
+```
+
 ## Notes
 
 - One Node process serves the page and the WebSocket bridge on the same port (`PORT`, default 3101).
