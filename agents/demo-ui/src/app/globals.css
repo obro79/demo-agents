@@ -935,15 +935,15 @@ select.ashby-input {
 }
 
 .chat-recording-record .record-status-online {
-  animation: record-status-online 6200ms linear forwards;
+  animation: record-status-online 14000ms steps(1, end) forwards;
 }
 
 .chat-recording-record .record-status-typing {
-  animation: record-status-typing 6200ms linear forwards;
+  animation: record-status-typing 14000ms steps(1, end) forwards;
 }
 
 .chat-recording-record .record-status-final {
-  animation: record-status-final 6200ms linear forwards;
+  animation: record-status-final 14000ms steps(1, end) forwards;
 }
 
 .imessage-top-actions {
@@ -986,12 +986,26 @@ select.ashby-input {
   display: flex;
 }
 
+.chat-recording-record .imessage-thread {
+  gap: 5px;
+  padding: 14px 12px 10px;
+}
+
 .chat-recording-record .record-step {
   max-height: 0;
   overflow: hidden;
   opacity: 0;
   transform: translateY(10px) scale(0.985);
   animation: record-message-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation-delay: var(--record-delay);
+}
+
+.chat-recording-record .record-action-step {
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(10px) scale(0.985);
+  animation: record-action-card 1960ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
   animation-delay: var(--record-delay);
 }
 
@@ -1024,6 +1038,13 @@ select.ashby-input {
   font-weight: 470;
   letter-spacing: 0;
   line-height: 1.32;
+}
+
+.chat-recording-record .imessage-bubble {
+  max-width: 86%;
+  padding: 7px 11px 8px;
+  font-size: 0.82rem;
+  line-height: 1.28;
 }
 
 .imessage-bubble-user {
@@ -1086,6 +1107,25 @@ select.ashby-input {
   background: #e9e9eb;
 }
 
+.chat-recording-record .imessage-action-card {
+  width: 92%;
+}
+
+.chat-recording-record .imessage-action-card p {
+  padding: 9px 12px;
+  font-size: 0.72rem;
+}
+
+.chat-recording-record .imessage-action-card button {
+  min-height: 36px;
+  font-size: 0.8rem;
+}
+
+.chat-recording-record .record-choice-selected {
+  animation: record-choice-press 1960ms ease forwards;
+  animation-delay: var(--record-press-delay);
+}
+
 .imessage-typing {
   display: inline-flex;
   gap: 6px;
@@ -1094,6 +1134,10 @@ select.ashby-input {
   border-bottom-left-radius: 6px;
   background: #e9e9eb;
   padding: 12px 15px;
+}
+
+.chat-recording-record .imessage-typing {
+  padding: 9px 12px;
 }
 
 .imessage-typing span {
@@ -1121,6 +1165,11 @@ select.ashby-input {
   color: #8e8e93;
   font-size: 0.68rem;
   font-weight: 600;
+}
+
+.chat-recording-record .imessage-time {
+  margin: 1px 0 5px;
+  font-size: 0.64rem;
 }
 
 .imessage-composer {
@@ -1516,6 +1565,46 @@ select.ashby-input {
   }
 }
 
+@keyframes record-action-card {
+  0% {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+
+  12%,
+  70% {
+    max-height: 190px;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  100% {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+}
+
+@keyframes record-choice-press {
+  0%,
+  12% {
+    background: #ffffff;
+    color: #007aff;
+  }
+
+  18%,
+  74% {
+    background: #007aff;
+    color: #ffffff;
+  }
+
+  100% {
+    background: #f2f2f7;
+    color: #007aff;
+  }
+}
+
 @keyframes record-outcome-in {
   0% {
     max-height: 0;
@@ -1553,11 +1642,25 @@ select.ashby-input {
 
 @keyframes record-status-online {
   0%,
-  44% {
+  23%,
+  37%,
+  47%,
+  60%,
+  69%,
+  82% {
     opacity: 1;
   }
 
-  50%,
+  27%,
+  32%,
+  41%,
+  45%,
+  51%,
+  57%,
+  64%,
+  67%,
+  73%,
+  84%,
   100% {
     opacity: 0;
   }
@@ -1565,28 +1668,37 @@ select.ashby-input {
 
 @keyframes record-status-typing {
   0%,
-  47% {
-    opacity: 0;
-  }
-
+  24%,
+  33%,
+  42%,
   52%,
-  66% {
-    opacity: 1;
-  }
-
-  72%,
+  58%,
+  65%,
+  68%,
+  74%,
   100% {
     opacity: 0;
+  }
+
+  27%,
+  31%,
+  45%,
+  50%,
+  61%,
+  64%,
+  70%,
+  72% {
+    opacity: 1;
   }
 }
 
 @keyframes record-status-final {
   0%,
-  70% {
+  84% {
     opacity: 0;
   }
 
-  78%,
+  89%,
   100% {
     opacity: 1;
   }

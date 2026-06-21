@@ -14,10 +14,15 @@ type ChatPhase = "idle" | "thinking" | "done";
 
 type RecordStyle = CSSProperties & {
   "--record-delay"?: string;
+  "--record-press-delay"?: string;
 };
 
 function recordStyle(delayMs?: number): RecordStyle | undefined {
   return delayMs === undefined ? undefined : { "--record-delay": `${delayMs}ms` };
+}
+
+function recordPressStyle(delayMs?: number): RecordStyle | undefined {
+  return delayMs === undefined ? undefined : { "--record-press-delay": `${delayMs}ms` };
 }
 
 function Bubble({ message, recordDelayMs }: { message: ChatMessage; recordDelayMs?: number }) {
@@ -50,14 +55,37 @@ function TypingBubble({ recordDelayMs }: { recordDelayMs?: number }) {
   );
 }
 
-function ActionCard({ choices, prompt, onChoose }: { choices: ChatChoice[]; prompt: string; onChoose: (choice: ChatChoice) => void }) {
+function ActionCard({
+  choices,
+  prompt,
+  onChoose,
+  recordDelayMs,
+  selectedLabel,
+  pressDelayMs,
+}: {
+  choices: ChatChoice[];
+  prompt: string;
+  onChoose?: (choice: ChatChoice) => void;
+  recordDelayMs?: number;
+  selectedLabel?: string;
+  pressDelayMs?: number;
+}) {
   return (
-    <div className="message-row message-row-agent">
+    <div
+      className={`message-row message-row-agent ${recordDelayMs === undefined ? "" : "record-action-step"}`}
+      style={recordStyle(recordDelayMs)}
+    >
       <div className="imessage-action-card" role="group" aria-label={prompt}>
         <p>{prompt}</p>
         <div>
           {choices.map((item) => (
-            <button key={item.label} onClick={() => onChoose(item)} type="button">
+            <button
+              className={item.label === selectedLabel ? "record-choice-selected" : ""}
+              key={item.label}
+              onClick={onChoose ? () => onChoose(item) : undefined}
+              style={item.label === selectedLabel ? recordPressStyle(pressDelayMs) : undefined}
+              type="button"
+            >
               {item.label}
             </button>
           ))}
@@ -79,6 +107,11 @@ function OutcomeLine({ choice, outcome, recordDelayMs }: { choice: ChatChoice; o
 export function ChatDemo({ debug = false, record = false, spec }: ChatDemoProps) {
   const [choice, setChoice] = useState<ChatChoice | null>(() => (record ? spec.choices[0] : null));
   const [phase, setPhase] = useState<ChatPhase>(() => (record ? "done" : "idle"));
+  const recordChoice = spec.choices[0];
+  const recordMessages = recordChoice.recordMessages ?? [
+    { role: "user" as const, text: recordChoice.userMessage },
+    { role: "agent" as const, text: recordChoice.agentReply },
+  ];
 
   useEffect(() => {
     if (!choice || phase !== "thinking") {
@@ -114,7 +147,8 @@ export function ChatDemo({ debug = false, record = false, spec }: ChatDemoProps)
   }
 
   const status = choice && phase === "done" ? choice.finalStatus : choice ? "Typing..." : spec.status;
-  const recordDelays = [500, 1350, 2300, 4250];
+  const initialRecordDelays = [500, 1200];
+  const followUpRecordDelays = [3700, 5200, 6600, 8100, 9500, 11000];
 
   return (
     <main className={`chat-recording ${record ? "chat-recording-record" : ""}`}>
@@ -151,23 +185,49 @@ export function ChatDemo({ debug = false, record = false, spec }: ChatDemoProps)
         <div className="imessage-thread">
           <div className="imessage-time">Today 9:41 AM</div>
 
-          {messages.map((message, index) => {
-            const showRecordTyping = record && choice && index === messages.length - 1;
-
-            return (
-              <Fragment key={`${message.role}-${index}-${message.text}`}>
-                {showRecordTyping ? <TypingBubble recordDelayMs={3100} /> : null}
+          {record ? (
+            <>
+              {spec.initialMessages.map((message, index) => (
                 <Bubble
+                  key={`${message.role}-${index}-${message.text}`}
                   message={message}
-                  recordDelayMs={record ? recordDelays[index] : undefined}
+                  recordDelayMs={initialRecordDelays[index]}
                 />
-              </Fragment>
-            );
-          })}
+              ))}
 
-          {!choice ? <ActionCard choices={spec.choices} prompt={spec.prompt} onChoose={choose} /> : null}
-          {phase === "thinking" ? <TypingBubble /> : null}
-          {choice && phase === "done" ? <OutcomeLine choice={choice} outcome={spec.outcome} recordDelayMs={record ? 5000 : undefined} /> : null}
+              <ActionCard
+                choices={spec.choices}
+                pressDelayMs={2450}
+                prompt={spec.prompt}
+                recordDelayMs={1900}
+                selectedLabel={recordChoice.label}
+              />
+
+              {recordMessages.map((message, index) => {
+                const delay = followUpRecordDelays[index] ?? 11000 + index * 1200;
+                const typingDelay = delay - 700;
+
+                return (
+                  <Fragment key={`${message.role}-${index}-${message.text}`}>
+                    {message.role === "agent" ? <TypingBubble recordDelayMs={typingDelay} /> : null}
+                    <Bubble message={message} recordDelayMs={delay} />
+                  </Fragment>
+                );
+              })}
+
+              <OutcomeLine choice={recordChoice} outcome={spec.outcome} recordDelayMs={12400} />
+            </>
+          ) : (
+            <>
+              {messages.map((message, index) => (
+                <Bubble key={`${message.role}-${index}-${message.text}`} message={message} />
+              ))}
+
+              {!choice ? <ActionCard choices={spec.choices} prompt={spec.prompt} onChoose={choose} /> : null}
+              {phase === "thinking" ? <TypingBubble /> : null}
+              {choice && phase === "done" ? <OutcomeLine choice={choice} outcome={spec.outcome} /> : null}
+            </>
+          )}
         </div>
 
         <div className="imessage-composer" aria-hidden="true">

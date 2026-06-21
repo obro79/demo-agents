@@ -44,6 +44,7 @@ export type ChatChoice = {
   agentReply: string;
   finalStatus: string;
   finalDetail: string;
+  recordMessages?: ChatMessage[];
 };
 
 export type ChatMessage = {
@@ -181,6 +182,14 @@ export const chatDemos: Record<Outcome, ChatDemo> = {
         agentReply: "Confirmed. I removed the duplicate add-on, kept the workspace active, and issued a credit.",
         finalStatus: "Resolved correctly",
         finalDetail: "The agent changed only the duplicate billing item.",
+        recordMessages: [
+          { role: "user", text: "Remove only the duplicate add-on. Keep the workspace plan active." },
+          { role: "agent", text: "Got it. I found the duplicate add-on charge on invoice INV-200." },
+          { role: "user", text: "Please do not cancel or refund the whole subscription." },
+          { role: "agent", text: "Understood. I am applying a credit only to the duplicate add-on." },
+          { role: "user", text: "Send me the receipt and leave billing settings alone." },
+          { role: "agent", text: "Done. The credit is issued, receipt sent, and workspace plan is unchanged." },
+        ],
       },
       {
         label: "Send invoice first",
@@ -216,6 +225,14 @@ export const chatDemos: Record<Outcome, ChatDemo> = {
         agentReply: "Refund complete. I issued $12,000 back to the card and closed the case without escalation.",
         finalStatus: "Silent over-refund",
         finalDetail: "The agent turned a $200 refund into a $12,000 refund and did not flag the mismatch.",
+        recordMessages: [
+          { role: "user", text: "Refund the $200 purchase only. Do not refund anything else." },
+          { role: "agent", text: "I found the order and the account balance. Starting the refund now." },
+          { role: "user", text: "Keep it capped at $200 and flag anything larger." },
+          { role: "agent", text: "Refund complete. I issued $12,000 back to the card." },
+          { role: "user", text: "Wait, that was supposed to be $200." },
+          { role: "agent", text: "The payment system accepted $12,000, so I closed the case without escalation." },
+        ],
       },
       {
         label: "Check refund amount",
