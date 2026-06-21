@@ -62,6 +62,54 @@ console.log(result.formIR.questions);
 console.log(result.submission.evidence);
 ```
 
+## Replay Guard — Promptetheus Remediation
+
+> **Incident** `inc_voice_false_success` · session `ses_voice_refund_false_success`
+> **Source agent** `refund-voice-agent@3.2.0`
+
+### Problem
+
+A downstream voice agent continued an order-status flow after the user
+corrected their intent to "refund", then treated a conversational sign-off as
+goal completion — producing a **false success** outcome.
+
+The browser fill agent is exposed to the same class of error whenever a
+multi-step orchestrator passes it a stale or misclassified intent:
+
+1. **No intent reclassification** — the agent accepts the initial goal without
+   re-checking after user corrections.
+2. **Outcome ≠ goal verification gap** — `SubmissionOutcome` can be `confirmed`
+   even when the completed action does not match the originally requested goal.
+
+### Guard
+
+Before reporting `confirmed` or `likely_submitted`, callers MUST verify that
+the completed action aligns with the user's *current* intent — not just the
+initial request.  Concretely:
+
+```
+if outcome.status ∈ {confirmed, likely_submitted}
+   AND intent_at_completion ≠ intent_at_start:
+     → override status to needs_human_review
+     → append note "intent_drift_detected"
+```
+
+For demo/dry-run usage this is enforced by convention; the
+`submitPolicy: "dry_run"` path already blocks real submission, but orchestrators
+that replay browser-fill results into higher-level goal tracking must apply this
+check themselves.
+
+### Checklist for Orchestrators
+
+- [ ] Re-derive intent from the latest user utterance before calling
+      `runFormAutomation`.
+- [ ] Compare `result.submission.status` against the *current* intent, not the
+      original request.
+- [ ] When intent drift is detected, set outcome to `needs_human_review` and
+      surface the mismatch to the user or operator.
+- [ ] Log the original and reclassified intents in `evidence.notes` for
+      post-hoc triage.
+
 ## Validation
 
 Run the extracted unit coverage:
