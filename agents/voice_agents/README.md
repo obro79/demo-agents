@@ -39,6 +39,29 @@ agent replies. Click again to end. Barge-in works: talk while it's speaking and 
 Edit the `SETTINGS` object at the top of `voice-proxy.mjs` to change the prompt, greeting, or models
 (`listen` = `flux-general-en`, `think` = `gemini-3.1-flash-lite`, `speak` = `aura-2-odysseus-en`).
 
+## Promptetheus Remediation — Interruption Guard
+
+**Incident:** `inc_voice_false_success` (session `ses_voice_refund_false_success`)
+**Source agent:** `refund-voice-agent@3.2.0`
+
+**Root cause:** The agent did not reclassify intent after the user's correction,
+continued the order-status flow, and treated a conversational ending as goal
+completion (false success).
+
+**Guard added:** An `INTERRUPTION GUARD` clause in the agent's system prompt
+(`SETTINGS.agent.think.prompt` in `voice-proxy.mjs`) that enforces:
+
+1. On any user correction or contradiction → stop the current reasoning flow.
+2. Acknowledge the correction explicitly before responding further.
+3. Reclassify the user's intent from scratch rather than resuming the old flow.
+4. Never interpret polite closers ("okay", "thanks") as goal-completion
+   confirmation if the user previously expressed dissatisfaction or corrected the
+   agent.
+
+This is a prompt-level mitigation. For production deployments, pair it with an
+intent-state tracker that emits a `reclassify` event on barge-in after a
+correction, ensuring the guard is enforced even if the model drifts.
+
 ## Notes
 
 - One Node process serves the page and the WebSocket bridge on the same port (`PORT`, default 3101).
