@@ -19,6 +19,7 @@ from .shared import (
 
 Mode = Literal["pass", "fail"]
 DEFAULT_VIDEO_DIR = Path("/private/tmp/demo-agent-recordings")
+DEFAULT_VIEWPORT = (1080, 1920)
 
 
 def run_recording_demo(
@@ -32,6 +33,7 @@ def run_recording_demo(
     video_dir: Path = DEFAULT_VIDEO_DIR,
     slow_mo_ms: int = 90,
     hold_final_ms: int = 2500,
+    viewport: tuple[int, int] = DEFAULT_VIEWPORT,
 ) -> AgentResult:
     active_profile = profile or DEMO_PROFILE
     active_runner = runner or create_live_runner(
@@ -40,6 +42,7 @@ def run_recording_demo(
         launcher_url=launcher_url,
         slow_mo_ms=slow_mo_ms,
         video_dir=video_dir,
+        viewport=viewport,
     )
     success = False
     stage = "not_started"
@@ -127,6 +130,24 @@ def stable_video_path(raw_video_path: str | None, video_dir: Path, mode: Mode) -
     return str(target)
 
 
+def parse_viewport(value: str) -> tuple[int, int]:
+    normalized = value.lower().replace(" ", "")
+    if "x" not in normalized:
+        raise argparse.ArgumentTypeError("viewport must use WIDTHxHEIGHT, for example 1080x1920")
+
+    width_value, height_value = normalized.split("x", 1)
+    try:
+        width = int(width_value)
+        height = int(height_value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("viewport width and height must be integers") from exc
+
+    if width <= 0 or height <= 0:
+        raise argparse.ArgumentTypeError("viewport width and height must be positive")
+
+    return width, height
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Record a live Ashby browser agent demo.")
     parser.add_argument("--mode", choices=["pass", "fail"], required=True)
@@ -137,6 +158,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--headless", action="store_true", help="Run without showing Chromium.")
     parser.add_argument("--slow-mo-ms", type=int, default=90, help="Playwright slow motion delay in milliseconds.")
     parser.add_argument("--hold-final-ms", type=int, default=2500, help="Delay before closing the final frame.")
+    parser.add_argument("--viewport", type=parse_viewport, default=DEFAULT_VIEWPORT, help="Recording viewport as WIDTHxHEIGHT. Defaults to 1080x1920.")
     return parser.parse_args()
 
 
@@ -150,6 +172,7 @@ def main() -> None:
         video_dir=Path(args.video_dir),
         slow_mo_ms=args.slow_mo_ms,
         hold_final_ms=args.hold_final_ms,
+        viewport=args.viewport,
     )
     print(f"mode: {args.mode}")
     print(f"success: {result.success}")

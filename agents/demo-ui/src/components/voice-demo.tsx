@@ -1,30 +1,18 @@
 "use client";
 
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import Link from "next/link";
 import type { VoiceDemo as VoiceDemoSpec } from "@/lib/demo-data";
-import { StatusPill } from "@/components/status-pill";
 
 type VoiceDemoProps = {
   debug?: boolean;
+  format?: "landscape" | "portrait";
   spec: VoiceDemoSpec;
 };
 
-type OrbState = "listening" | "speaking" | "thinking" | "resolved" | "error";
+type OrbState = "listening" | "speaking" | "thinking";
 
-function getOrbState({
-  finalVisible,
-  outcome,
-  speaker,
-}: {
-  finalVisible: boolean;
-  outcome: VoiceDemoSpec["outcome"];
-  speaker: VoiceDemoSpec["steps"][number]["speaker"];
-}): OrbState {
-  if (finalVisible) {
-    return outcome === "pass" ? "resolved" : "error";
-  }
-
+function getOrbState(speaker: VoiceDemoSpec["steps"][number]["speaker"]): OrbState {
   if (speaker === "agent") {
     return "speaking";
   }
@@ -36,15 +24,25 @@ function getOrbState({
   return "thinking";
 }
 
-export function VoiceDemo({ debug = false, spec }: VoiceDemoProps) {
+function getSpeakerLabel(speaker: VoiceDemoSpec["steps"][number]["speaker"]) {
+  if (speaker === "agent") {
+    return "Agent speaking";
+  }
+
+  if (speaker === "user") {
+    return "User speaking";
+  }
+
+  return "Agent thinking";
+}
+
+export function VoiceDemo({ debug = false, format = "portrait", spec }: VoiceDemoProps) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   const finalIndex = spec.steps.length - 1;
   const activeStep = spec.steps[index];
   const isPlaying = playing && index < finalIndex;
-  const progress = useMemo(() => ((index + 1) / spec.steps.length) * 100, [index, spec.steps.length]);
-  const finalVisible = index === finalIndex;
-  const orbState = getOrbState({ finalVisible, outcome: spec.outcome, speaker: activeStep.speaker });
+  const orbState = getOrbState(activeStep.speaker);
   const isSpeaking = orbState === "speaking";
   const isListening = orbState === "listening";
   const isThinking = orbState === "thinking";
@@ -81,16 +79,10 @@ export function VoiceDemo({ debug = false, spec }: VoiceDemoProps) {
   }
 
   return (
-    <main className={`recording-route voice-recording ${spec.outcome === "pass" ? "recording-pass" : "recording-fail"}`}>
-      <div className="recording-hud recording-hud-dark">
-        <div className="min-w-0">
-          <p className="recording-eyebrow">{spec.eyebrow}</p>
-          <h1>{spec.title}</h1>
-        </div>
-        <StatusPill outcome={spec.outcome}>{spec.outcome === "pass" ? "Working" : "Broken"}</StatusPill>
-      </div>
+    <main className={`voice-recording voice-recording-${format}`}>
+      <h1 className="sr-only">{spec.title}</h1>
 
-      <section className="voice-stage" aria-label={spec.title}>
+      <section className="voice-frame" aria-label={spec.title}>
         <div className="voice-orb-wrap">
           <div className={`voice-orb voice-orb-${orbState} ${isPlaying ? "voice-orb-live" : ""}`} aria-label="Animated voice orb">
             <span className="voice-orb-glow" />
@@ -123,27 +115,9 @@ export function VoiceDemo({ debug = false, spec }: VoiceDemoProps) {
               </>
             ) : null}
           </div>
-          <div className="voice-progress">
-            <span style={{ width: `${progress}%` }} />
-          </div>
-          <p className="voice-mode">
-            <span className={isPlaying ? "status-dot-running" : spec.outcome === "pass" ? "status-dot-pass" : "status-dot-fail"} />
-            {isPlaying ? "Live call" : finalVisible ? spec.finalStatus : "Paused"}
-          </p>
-        </div>
-
-        <div className="voice-transcript">
-          <p className="recording-kicker">{activeStep.status}</p>
-          <h2>{activeStep.line}</h2>
-          <div className="voice-meta">
-            <span>{activeStep.speaker}</span>
-            <span>
-              {index + 1} / {spec.steps.length}
-            </span>
-          </div>
-          <div className={finalVisible ? "voice-outcome voice-outcome-visible" : "voice-outcome"}>
-            <strong>{spec.finalStatus}</strong>
-            <span>{spec.finalDetail}</span>
+          <div className={`voice-caption voice-caption-${orbState}`} aria-live="polite">
+            <p>{getSpeakerLabel(activeStep.speaker)}</p>
+            <span>{activeStep.line}</span>
           </div>
         </div>
       </section>
@@ -152,7 +126,9 @@ export function VoiceDemo({ debug = false, spec }: VoiceDemoProps) {
         <div className="debug-dock debug-dock-dark">
           <div>
             <p className="mono text-[10px] font-bold uppercase text-white/50">Debug</p>
-            <p className="text-sm font-semibold text-white">{activeStep.status}</p>
+            <p className="text-sm font-semibold text-white">
+              {format} {activeStep.status}
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <Link className="demo-button demo-button-dark" href="/">

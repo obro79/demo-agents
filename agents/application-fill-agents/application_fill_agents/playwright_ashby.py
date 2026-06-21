@@ -24,6 +24,7 @@ class PlaywrightAshbyRunner:
         screenshot_dir: Path | None = None,
         slow_mo_ms: int = 0,
         video_dir: Path | None = None,
+        viewport: tuple[int, int] = (1080, 1920),
     ) -> None:
         self.target_url = target_url
         self.headless = headless
@@ -31,6 +32,7 @@ class PlaywrightAshbyRunner:
         self.screenshot_dir = screenshot_dir
         self.slow_mo_ms = slow_mo_ms
         self.video_dir = video_dir
+        self.viewport = viewport
         self._playwright: Any | None = None
         self._browser: Any | None = None
         self._context: Any | None = None
@@ -81,9 +83,10 @@ class PlaywrightAshbyRunner:
         if local_chrome_path() is not None:
             launch_options["channel"] = "chrome"
         self._browser = self._playwright.chromium.launch(**launch_options)
+        width, height = self.viewport
         context_options: dict[str, Any] = {
-            "viewport": {"width": 1440, "height": 810},
-            "record_video_size": {"width": 1440, "height": 810},
+            "viewport": {"width": width, "height": height},
+            "record_video_size": {"width": width, "height": height},
         }
         if self.video_dir is not None:
             self.video_dir.mkdir(parents=True, exist_ok=True)

@@ -11,12 +11,12 @@ export default function Home() {
             <p className="recording-eyebrow">Agent demo launcher</p>
             <h1>Pick a recording</h1>
           </div>
-          <p>Six hard-coded routes. Clean mode opens by default; debug mode exposes replay controls.</p>
+          <p>Hard-coded recording routes. Clean mode opens by default; debug mode exposes replay controls.</p>
         </header>
 
         <div className="launcher-grid">
           {tiles.map((tile) => {
-            const opensStandalone = tile.href.startsWith("/chat");
+            const opensStandalone = tile.href.startsWith("/chat") || tile.href.startsWith("/code");
 
             return (
               <article className="launcher-card" key={tile.href}>

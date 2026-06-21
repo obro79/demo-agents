@@ -4,16 +4,21 @@ import { StatusPill } from "@/components/status-pill";
 
 type BrowserStoryboardProps = {
   debug?: boolean;
+  format?: "landscape" | "portrait";
   spec: BrowserDemo;
 };
 
 function recordingCommand(spec: BrowserDemo) {
-  return `python -m application_fill_agents.record_browser_demo --mode ${spec.outcome} --launcher http://localhost:3020${spec.route}`;
+  return `python -m application_fill_agents.record_browser_demo --mode ${spec.outcome} --launcher http://localhost:3020${spec.route} --viewport 1080x1920`;
 }
 
-export function BrowserStoryboard({ debug = false, spec }: BrowserStoryboardProps) {
+export function BrowserStoryboard({ debug = false, format = "portrait", spec }: BrowserStoryboardProps) {
   return (
-    <main className={`recording-route browser-recording ${spec.outcome === "pass" ? "recording-pass" : "recording-fail"}`}>
+    <main
+      className={`recording-route browser-recording browser-recording-${format} ${
+        spec.outcome === "pass" ? "recording-pass" : "recording-fail"
+      }`}
+    >
       <div className="recording-hud">
         <div className="min-w-0">
           <p className="recording-eyebrow">{spec.kicker}</p>
@@ -47,7 +52,7 @@ export function BrowserStoryboard({ debug = false, spec }: BrowserStoryboardProp
 
         <div className="browser-launch-status">
           <span>{spec.outcome === "pass" ? "Fill, validate, repair, mock success" : "Fill, omit Projects, show validation"}</span>
-          <span>1440 x 810 recording viewport</span>
+          <span>1080 x 1920 story viewport</span>
         </div>
       </section>
 
@@ -55,7 +60,9 @@ export function BrowserStoryboard({ debug = false, spec }: BrowserStoryboardProp
         <div className="debug-dock">
           <div>
             <p className="mono text-[10px] font-bold uppercase text-[hsl(var(--muted-foreground))]">Debug</p>
-            <p className="text-sm font-semibold">{spec.finalStatus}</p>
+            <p className="text-sm font-semibold">
+              {format} {spec.finalStatus}
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <Link className="demo-button" href="/">

@@ -5,11 +5,12 @@ import Link from "next/link";
 import type { ChatChoice, ChatDemo as ChatDemoSpec, ChatMessage } from "@/lib/demo-data";
 
 type ChatDemoProps = {
+  autoplay?: boolean;
   debug?: boolean;
   spec: ChatDemoSpec;
 };
 
-type ChatPhase = "idle" | "thinking" | "done";
+type ChatPhase = "idle" | "userTyping" | "agentThinking" | "done";
 
 function Bubble({ message }: { message: ChatMessage }) {
   const isUser = message.role === "user";
@@ -26,7 +27,7 @@ function Bubble({ message }: { message: ChatMessage }) {
 function TypingBubble() {
   return (
     <div className="message-row message-row-agent">
-      <div className="imessage-typing" aria-label="Agent thinking">
+      <div className="imessage-typing" aria-label="Agent typing">
         <span />
         <span />
         <span />
@@ -61,47 +62,146 @@ function OutcomeLine({ choice, outcome }: { choice: ChatChoice; outcome: ChatDem
   );
 }
 
-export function ChatDemo({ debug = false, spec }: ChatDemoProps) {
+export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProps) {
   const [choice, setChoice] = useState<ChatChoice | null>(null);
   const [phase, setPhase] = useState<ChatPhase>("idle");
+  const [visibleInitialCount, setVisibleInitialCount] = useState(0);
+  const [initialTyping, setInitialTyping] = useState<ChatMessage | null>(null);
+  const [draftLength, setDraftLength] = useState(0);
 
   useEffect(() => {
-    if (!choice || phase !== "thinking") {
+    if (choice || initialTyping || visibleInitialCount >= spec.initialMessages.length) {
       return;
     }
 
-    const timeout = window.setTimeout(() => setPhase("done"), 950);
+    const nextMessage = spec.initialMessages[visibleInitialCount];
+    const delay = visibleInitialCount === 0 ? 380 : nextMessage.role === "agent" ? 520 : 440;
+    const timeout = window.setTimeout(() => {
+      setDraftLength(0);
+      setInitialTyping(nextMessage);
+    }, delay);
+
+    return () => window.clearTimeout(timeout);
+  }, [choice, initialTyping, spec.initialMessages, visibleInitialCount]);
+
+  useEffect(() => {
+    if (!initialTyping || choice) {
+      return;
+    }
+
+    if (initialTyping.role === "user" && draftLength < initialTyping.text.length) {
+      const timeout = window.setTimeout(() => {
+        setDraftLength((length) => Math.min(length + 1, initialTyping.text.length));
+      }, 32);
+
+      return () => window.clearTimeout(timeout);
+    }
+
+    const typingDuration = initialTyping.role === "agent" ? 780 : 260;
+    const timeout = window.setTimeout(() => {
+      setVisibleInitialCount((count) => Math.min(count + 1, spec.initialMessages.length));
+      setInitialTyping(null);
+      setDraftLength(0);
+    }, typingDuration);
+
+    return () => window.clearTimeout(timeout);
+  }, [choice, draftLength, initialTyping, spec.initialMessages.length]);
+
+  useEffect(() => {
+    if (!choice || phase !== "userTyping") {
+      return;
+    }
+
+    if (draftLength < choice.userMessage.length) {
+      const timeout = window.setTimeout(() => {
+        setDraftLength((length) => Math.min(length + 1, choice.userMessage.length));
+      }, 30);
+
+      return () => window.clearTimeout(timeout);
+    }
+
+    const timeout = window.setTimeout(() => {
+      setDraftLength(0);
+      setPhase("agentThinking");
+    }, 260);
+
+    return () => window.clearTimeout(timeout);
+  }, [choice, draftLength, phase]);
+
+  useEffect(() => {
+    if (!choice || phase !== "agentThinking") {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => {
+      setPhase("done");
+    }, 980);
+
     return () => window.clearTimeout(timeout);
   }, [choice, phase]);
 
-  const messages = useMemo(() => {
-    if (!choice) {
-      return spec.initialMessages;
+  useEffect(() => {
+    if (!autoplay || choice || initialTyping || visibleInitialCount < spec.initialMessages.length) {
+      return;
     }
 
-    const next: ChatMessage[] = [...spec.initialMessages, { role: "user", text: choice.userMessage }];
+    const timeout = window.setTimeout(() => {
+      setChoice(spec.choices[0]);
+      setPhase("userTyping");
+    }, visibleInitialCount === 0 ? 650 : 1150);
+
+    return () => window.clearTimeout(timeout);
+  }, [autoplay, choice, initialTyping, spec.choices, spec.initialMessages.length, visibleInitialCount]);
+
+  const messages = useMemo(() => {
+    const initialMessages = spec.initialMessages.slice(0, visibleInitialCount);
+
+    if (!choice) {
+      return initialMessages;
+    }
+
+    const next: ChatMessage[] = [...initialMessages];
+
+    if (phase !== "userTyping") {
+      next.push({ role: "user", text: choice.userMessage });
+    }
 
     if (phase === "done") {
-      next.push({ role: "agent", text: choice.agentReply });
+      const replies = choice.agentReplies ?? [choice.agentReply];
+      replies.forEach((reply) => next.push({ role: "agent", text: reply }));
     }
 
     return next;
-  }, [choice, phase, spec.initialMessages]);
+  }, [choice, phase, spec.initialMessages, visibleInitialCount]);
 
   function choose(item: ChatChoice) {
     setChoice(item);
-    setPhase("thinking");
+    setInitialTyping(null);
+    setDraftLength(0);
+    setPhase("userTyping");
   }
 
   function reset() {
     setChoice(null);
     setPhase("idle");
+    setInitialTyping(null);
+    setDraftLength(0);
+    setVisibleInitialCount(0);
   }
 
-  const status = choice && phase === "done" ? choice.finalStatus : choice ? "Typing..." : spec.status;
+  const status =
+    choice && phase === "done"
+      ? choice.finalStatus
+      : phase === "agentThinking" || initialTyping?.role === "agent"
+        ? "Typing..."
+        : spec.status;
+  const canShowActionCard = visibleInitialCount >= spec.initialMessages.length && !initialTyping;
+  const draftFullText = initialTyping?.role === "user" ? initialTyping.text : phase === "userTyping" ? choice?.userMessage ?? "" : "";
+  const hasDraft = draftFullText.length > 0;
+  const draftText = draftFullText.slice(0, draftLength);
 
   return (
-    <main className="chat-recording">
+    <main className="chat-recording chat-recording-portrait">
       <h1 className="sr-only">{spec.title}</h1>
 
       <section className="imessage-frame" aria-label={spec.title}>
@@ -135,14 +235,23 @@ export function ChatDemo({ debug = false, spec }: ChatDemoProps) {
             <Bubble key={`${message.role}-${index}-${message.text}`} message={message} />
           ))}
 
-          {!choice ? <ActionCard choices={spec.choices} prompt={spec.prompt} onChoose={choose} /> : null}
-          {phase === "thinking" ? <TypingBubble /> : null}
+          {!choice && canShowActionCard ? <ActionCard choices={spec.choices} prompt={spec.prompt} onChoose={choose} /> : null}
+          {initialTyping?.role === "agent" || phase === "agentThinking" ? <TypingBubble /> : null}
           {choice && phase === "done" ? <OutcomeLine choice={choice} outcome={spec.outcome} /> : null}
         </div>
 
         <div className="imessage-composer" aria-hidden="true">
           <span className="imessage-compose-plus">+</span>
-          <div className="imessage-compose-field">iMessage</div>
+          <div className={`imessage-compose-field ${hasDraft ? "imessage-compose-field-active" : ""}`}>
+            {hasDraft ? (
+              <span>
+                {draftText}
+                <i className="imessage-compose-cursor" />
+              </span>
+            ) : (
+              "iMessage"
+            )}
+          </div>
           <span className="imessage-compose-send">&#8593;</span>
         </div>
       </section>
@@ -152,7 +261,8 @@ export function ChatDemo({ debug = false, spec }: ChatDemoProps) {
           <div>
             <p className="mono text-[10px] font-bold uppercase text-[hsl(var(--muted-foreground))]">Debug</p>
             <p className="text-sm font-semibold">
-              {phase} {choice ? `- ${choice.label}` : ""}
+              {autoplay ? "autoplay " : ""}
+              portrait {phase} {initialTyping ? `typing ${initialTyping.role}` : ""} {choice ? `- ${choice.label}` : ""}
             </p>
           </div>
           <div className="flex items-center gap-2">
