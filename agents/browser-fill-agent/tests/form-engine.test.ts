@@ -11,7 +11,9 @@ import {
   inferSemanticClass,
   normalizeFormText,
   validationLabelMatchesQuestion,
+  applyReplayGuard,
   type QuestionIR,
+  type SubmissionResult,
 } from "../src/form-engine/index.ts";
 import {
   buildAshbyQuestionNodes,
@@ -209,5 +211,68 @@ const confirmed = ashbyResultToSubmissionResult(confirmedAshbyResult);
 assert.equal(confirmed.status, "confirmed");
 assert.equal(confirmed.confidence, 0.99);
 assert.equal(confirmed.evidence.successText?.[0], "successfully submitted");
+
+// --- Replay guard tests (Promptetheus inc_voice_false_success) ---
+
+const genuineConfirmed: SubmissionResult = {
+  status: "confirmed",
+  provider: "ashby",
+  confidence: 0.99,
+  submitAttempted: true,
+  submitCompleted: true,
+  evidence: {
+    finalUrl: "https://jobs.ashbyhq.com/acme/123/application",
+    successText: ["Your application has been submitted"],
+    notes: [],
+  },
+};
+assert.equal(applyReplayGuard(genuineConfirmed).status, "confirmed",
+  "genuine confirmed result should pass replay guard");
+
+const falseConfirmed: SubmissionResult = {
+  status: "confirmed",
+  provider: "ashby",
+  confidence: 0.99,
+  submitAttempted: true,
+  submitCompleted: false,
+  evidence: {
+    finalUrl: "https://jobs.ashbyhq.com/acme/123/application",
+    successText: [],
+    notes: [],
+  },
+};
+const guarded = applyReplayGuard(falseConfirmed);
+assert.equal(guarded.status, "needs_human_review",
+  "false confirmed result should be downgraded by replay guard");
+assert.ok(guarded.confidence <= 0.3,
+  "downgraded confidence should be capped at 0.3");
+assert.ok(
+  guarded.evidence.notes?.some((n: string) => n.includes("replay_guard")),
+  "replay guard should annotate downgrade in notes",
+);
+
+const falseSubmitted: SubmissionResult = {
+  status: "likely_submitted",
+  provider: "ashby",
+  confidence: 0.55,
+  submitAttempted: false,
+  submitCompleted: false,
+  evidence: { finalUrl: "https://jobs.ashbyhq.com/acme/123", notes: [] },
+};
+const guardedSubmitted = applyReplayGuard(falseSubmitted);
+assert.equal(guardedSubmitted.status, "needs_human_review",
+  "likely_submitted without submit attempt should be downgraded");
+assert.ok(guardedSubmitted.confidence <= 0.15);
+
+const failedResult: SubmissionResult = {
+  status: "failed",
+  provider: "ashby",
+  confidence: 0.1,
+  submitAttempted: false,
+  submitCompleted: false,
+  evidence: { finalUrl: "https://example.com", notes: [] },
+};
+assert.equal(applyReplayGuard(failedResult).status, "failed",
+  "failed results should pass through unchanged");
 
 console.log("Form engine tests passed");
