@@ -7,6 +7,7 @@ import { StatusPill } from "@/components/status-pill";
 
 type VoiceDemoProps = {
   debug?: boolean;
+  record?: boolean;
   spec: VoiceDemoSpec;
 };
 
@@ -36,7 +37,89 @@ function getOrbState({
   return "thinking";
 }
 
-export function VoiceDemo({ debug = false, spec }: VoiceDemoProps) {
+type VoiceRecordStyle = CSSProperties & {
+  "--voice-progress-duration"?: string;
+  "--voice-step-delay"?: string;
+};
+
+function getVoiceStepDelay(steps: VoiceDemoSpec["steps"], index: number) {
+  return steps.slice(0, index).reduce((total, step) => total + step.durationMs, 0);
+}
+
+function VoiceRecordDemo({ spec }: { spec: VoiceDemoSpec }) {
+  const totalDuration = spec.steps.reduce((total, step) => total + step.durationMs, 0);
+  const finalDelay = Math.max(0, totalDuration - 500);
+  const progressStyle: VoiceRecordStyle = { "--voice-progress-duration": `${totalDuration}ms` };
+
+  return (
+    <main className={`voice-recording voice-recording-record ${spec.outcome === "pass" ? "recording-pass" : "recording-fail"}`}>
+      <section className="voice-record-stage" aria-label={spec.title}>
+        <header className="voice-record-header">
+          <div>
+            <p>{spec.eyebrow}</p>
+            <h1>{spec.title}</h1>
+          </div>
+          <span>{spec.outcome === "pass" ? "Working" : "Broken"}</span>
+        </header>
+
+        <div className={`voice-record-orb voice-record-orb-${spec.outcome}`} aria-label="Animated voice orb">
+          <span className="voice-orb-glow" />
+          <span className="voice-orb-ring voice-orb-ring-one" />
+          <span className="voice-orb-ring voice-orb-ring-two" />
+          <span className="voice-orb-shell" />
+          <span className="voice-orb-core" />
+          <span className="voice-orb-shine" />
+          <span className="voice-record-listen" aria-hidden="true">
+            <span className="voice-listen-ring voice-listen-ring-one" />
+            <span className="voice-listen-ring voice-listen-ring-two" />
+          </span>
+          <span className="voice-activity voice-bars voice-record-bars" aria-hidden="true">
+            {[0.5, 0.84, 1, 0.72, 0.92, 0.62, 0.78].map((height, barIndex) => (
+              <i key={barIndex} style={{ "--bar-height": `${height * 28}px`, "--bar-delay": `${barIndex * 70}ms` } as CSSProperties} />
+            ))}
+          </span>
+          <span className="voice-activity voice-dots voice-record-dots" aria-hidden="true">
+            {[0, 1, 2].map((dotIndex) => (
+              <i key={dotIndex} style={{ "--dot-delay": `${dotIndex * 150}ms` } as CSSProperties} />
+            ))}
+          </span>
+        </div>
+
+        <div className="voice-record-progress">
+          <span style={progressStyle} />
+        </div>
+
+        <div className="voice-record-mode">
+          <span className={spec.outcome === "pass" ? "status-dot-pass" : "status-dot-fail"} />
+          {spec.finalStatus}
+        </div>
+
+        <div className="voice-record-transcript">
+          {spec.steps.map((step, index) => {
+            const stepStyle: VoiceRecordStyle = { "--voice-step-delay": `${getVoiceStepDelay(spec.steps, index)}ms` };
+
+            return (
+              <article className={`voice-record-line voice-record-line-${step.speaker}`} key={`${step.speaker}-${index}-${step.line}`} style={stepStyle}>
+                <div>
+                  <span>{step.speaker}</span>
+                  <strong>{step.status}</strong>
+                </div>
+                <p>{step.line}</p>
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="voice-record-outcome" style={{ "--voice-step-delay": `${finalDelay}ms` } as VoiceRecordStyle}>
+          <strong>{spec.finalStatus}</strong>
+          <span>{spec.finalDetail}</span>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function VoiceInteractiveDemo({ debug = false, spec }: VoiceDemoProps) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   const finalIndex = spec.steps.length - 1;
@@ -172,4 +255,12 @@ export function VoiceDemo({ debug = false, spec }: VoiceDemoProps) {
       ) : null}
     </main>
   );
+}
+
+export function VoiceDemo({ debug = false, record = false, spec }: VoiceDemoProps) {
+  if (record) {
+    return <VoiceRecordDemo spec={spec} />;
+  }
+
+  return <VoiceInteractiveDemo debug={debug} spec={spec} />;
 }

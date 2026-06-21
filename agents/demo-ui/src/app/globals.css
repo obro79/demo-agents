@@ -1220,6 +1220,235 @@ select.ashby-input {
   color: white;
 }
 
+.voice-recording-record {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.voice-record-stage {
+  display: grid;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 18px 16px 20px;
+}
+
+.voice-record-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.voice-record-header p {
+  margin: 0 0 4px;
+  color: hsl(210 100% 78%);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.voice-record-header h1 {
+  margin: 0;
+  color: white;
+  font-size: 1rem;
+  font-weight: 780;
+  letter-spacing: 0;
+}
+
+.voice-record-header > span {
+  border: 1px solid hsl(0 0% 100% / 0.18);
+  border-radius: 999px;
+  background: hsl(0 0% 100% / 0.08);
+  padding: 7px 10px;
+  color: hsl(0 0% 100% / 0.72);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.voice-record-orb {
+  position: relative;
+  display: grid;
+  width: 188px;
+  height: 188px;
+  place-self: center;
+  place-items: center;
+  border-radius: 9999px;
+  isolation: isolate;
+}
+
+.voice-record-orb-fail .voice-orb-shell {
+  background: linear-gradient(145deg, hsl(211 100% 70%), hsl(222 100% 42%) 55%, hsl(229 88% 24%));
+  filter: saturate(0.88);
+}
+
+.voice-record-orb-pass .voice-orb-shell {
+  background: linear-gradient(145deg, hsl(205 100% 72%), hsl(215 100% 48%) 58%, hsl(224 93% 31%));
+}
+
+.voice-record-listen,
+.voice-record-bars,
+.voice-record-dots {
+  opacity: 0;
+}
+
+.voice-record-listen {
+  animation: voice-record-listen 11200ms steps(1, end) forwards;
+}
+
+.voice-record-bars {
+  animation: voice-record-bars 11200ms steps(1, end) forwards;
+}
+
+.voice-record-dots {
+  animation: voice-record-dots 11200ms steps(1, end) forwards;
+}
+
+.voice-record-progress {
+  width: min(100%, 300px);
+  height: 4px;
+  place-self: center;
+  overflow: hidden;
+  border-radius: 99px;
+  background: hsl(0 0% 100% / 0.12);
+}
+
+.voice-record-progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: hsl(210 100% 72%);
+  animation: voice-record-progress var(--voice-progress-duration) linear forwards;
+}
+
+.recording-fail .voice-record-progress span {
+  background: hsl(var(--destructive));
+}
+
+.voice-record-mode {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: 8px;
+  color: hsl(0 0% 100% / 0.66);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.voice-record-transcript {
+  display: grid;
+  align-content: end;
+  gap: 7px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.voice-record-line {
+  display: grid;
+  gap: 5px;
+  border: 1px solid hsl(0 0% 100% / 0.12);
+  border-radius: 12px;
+  background: hsl(0 0% 100% / 0.08);
+  padding: 9px 11px;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: voice-record-line-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation-delay: var(--voice-step-delay);
+}
+
+.voice-record-line-agent {
+  border-color: hsl(210 100% 72% / 0.24);
+}
+
+.voice-record-line-user {
+  border-color: hsl(0 0% 100% / 0.2);
+  background: hsl(0 0% 100% / 0.11);
+}
+
+.voice-record-line-system {
+  border-color: hsl(0 0% 100% / 0.16);
+  background: hsl(0 0% 0% / 0.12);
+}
+
+.recording-fail .voice-record-line-system {
+  border-color: hsl(var(--destructive) / 0.34);
+}
+
+.voice-record-line div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.voice-record-line span,
+.voice-record-line strong {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.voice-record-line span {
+  color: hsl(0 0% 100% / 0.46);
+}
+
+.voice-record-line strong {
+  color: hsl(210 100% 78%);
+}
+
+.recording-fail .voice-record-line strong {
+  color: hsl(var(--destructive) / 0.92);
+}
+
+.voice-record-line p {
+  margin: 0;
+  color: white;
+  font-size: 0.86rem;
+  font-weight: 620;
+  letter-spacing: 0;
+  line-height: 1.18;
+}
+
+.voice-record-outcome {
+  display: grid;
+  gap: 5px;
+  border-top: 1px solid hsl(0 0% 100% / 0.13);
+  padding-top: 10px;
+  opacity: 0;
+  transform: translateY(8px);
+  animation: voice-record-line-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation-delay: var(--voice-step-delay);
+}
+
+.voice-record-outcome strong {
+  color: hsl(var(--success));
+  font-size: 0.98rem;
+  font-weight: 780;
+}
+
+.recording-fail .voice-record-outcome strong {
+  color: hsl(var(--destructive));
+}
+
+.voice-record-outcome span {
+  color: hsl(0 0% 100% / 0.68);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
 .voice-stage {
   display: grid;
   min-height: 100dvh;
@@ -1713,6 +1942,69 @@ select.ashby-input {
   46%,
   100% {
     opacity: 0.24;
+  }
+}
+
+@keyframes voice-record-progress {
+  0% {
+    width: 0;
+  }
+
+  100% {
+    width: 100%;
+  }
+}
+
+@keyframes voice-record-line-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes voice-record-listen {
+  0%,
+  37% {
+    opacity: 1;
+  }
+
+  38%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes voice-record-bars {
+  0%,
+  15%,
+  38%,
+  62% {
+    opacity: 1;
+  }
+
+  16%,
+  37%,
+  63%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes voice-record-dots {
+  0%,
+  62%,
+  100% {
+    opacity: 0;
+  }
+
+  63%,
+  82% {
+    opacity: 1;
   }
 }
 
