@@ -4,6 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --experimental-strip-types tests/ashby-fill.test.ts && node --experimental-strip-types tests/lever-fill.test.ts && node --experimental-strip-types tests/form-engine.test.ts"
+    "test": "node --experimental-strip-types tests/ashby-fill.test.ts && node --experimental-strip-types tests/lever-fill.test.ts && node --experimental-strip-types tests/form-engine.test.ts && node --experimental-strip-types tests/replay-guard.test.ts"
   }
 }
