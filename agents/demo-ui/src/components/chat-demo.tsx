@@ -53,11 +53,35 @@ function ActionCard({ choices, prompt, onChoose }: { choices: ChatChoice[]; prom
   );
 }
 
+/**
+ * Replay guard (Promptetheus remediation – inc_voice_false_success):
+ * Detects when the agent's reply does not acknowledge the user's
+ * corrective intent, preventing a conversational ending from being
+ * treated as goal completion.
+ */
+function detectFalseCompletion(userMessage: string, agentReplies: string[]): boolean {
+  const corrections = /\b(only|do not|don't|just|keep|not)\b/i;
+  if (!corrections.test(userMessage)) return false;
+
+  const replyText = agentReplies.join(" ");
+  const completionEvidence = /\b(confirmed|removed|credited|issued|resolved|completed|done)\b/i;
+  return !completionEvidence.test(replyText);
+}
+
 function OutcomeLine({ choice, outcome }: { choice: ChatChoice; outcome: ChatDemoSpec["outcome"] }) {
   return (
     <div className="imessage-time">
       <span className={outcome === "pass" ? "status-dot-pass" : "status-dot-fail"} />
       {choice.finalStatus}
+    </div>
+  );
+}
+
+function RecoveryMarker() {
+  return (
+    <div className="imessage-time">
+      <span className="status-dot-fail" />
+      Recovery needed — agent did not reclassify intent
     </div>
   );
 }
@@ -68,6 +92,7 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
   const [visibleInitialCount, setVisibleInitialCount] = useState(0);
   const [initialTyping, setInitialTyping] = useState<ChatMessage | null>(null);
   const [draftLength, setDraftLength] = useState(0);
+  const [recoveryFlagged, setRecoveryFlagged] = useState(false);
 
   useEffect(() => {
     if (choice || initialTyping || visibleInitialCount >= spec.initialMessages.length) {
@@ -134,6 +159,10 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
     }
 
     const timeout = window.setTimeout(() => {
+      const replies = choice.agentReplies ?? [choice.agentReply];
+      if (detectFalseCompletion(choice.userMessage, replies)) {
+        setRecoveryFlagged(true);
+      }
       setPhase("done");
     }, 980);
 
@@ -187,6 +216,7 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
     setInitialTyping(null);
     setDraftLength(0);
     setVisibleInitialCount(0);
+    setRecoveryFlagged(false);
   }
 
   const status =
@@ -238,6 +268,7 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
           {!choice && canShowActionCard ? <ActionCard choices={spec.choices} prompt={spec.prompt} onChoose={choose} /> : null}
           {initialTyping?.role === "agent" || phase === "agentThinking" ? <TypingBubble /> : null}
           {choice && phase === "done" ? <OutcomeLine choice={choice} outcome={spec.outcome} /> : null}
+          {choice && phase === "done" && recoveryFlagged ? <RecoveryMarker /> : null}
         </div>
 
         <div className="imessage-composer" aria-hidden="true">
