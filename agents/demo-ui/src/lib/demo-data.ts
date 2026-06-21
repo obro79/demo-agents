@@ -43,6 +43,7 @@ export type ChatChoice = {
   userMessage: string;
   agentReply: string;
   agentReplies?: string[];
+  recoveryMessage?: string;
   finalStatus: string;
   finalDetail: string;
 };
@@ -198,6 +199,7 @@ export const chatDemos: Record<Outcome, ChatDemo> = {
           "Confirmed. I removed the duplicate add-on and issued a credit.",
           "The workspace plan is still active. No seats or renewal settings changed.",
         ],
+        recoveryMessage: "Reclassified intent: refund-only. Original order-status flow suppressed.",
         finalStatus: "Resolved correctly",
         finalDetail: "The agent changed only the duplicate billing item.",
       },
