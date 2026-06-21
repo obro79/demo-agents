@@ -174,6 +174,26 @@ async function genericFormFill(args: RunFormAutomationArgs, provider: string): P
   };
 }
 
+/**
+ * Replay guard: downgrades a result whose status is "confirmed" when
+ * the evidence does not positively support it.  Prevents false-success
+ * reports when an upstream orchestrator treats a conversational ending
+ * as goal completion.
+ *
+ * Promptetheus incident: inc_voice_false_success
+ */
+export function classifyOutcome(result: RunFormAutomationResult): SubmissionOutcome {
+  const sub = result.submission;
+  if (sub.status !== "confirmed") return sub.status;
+  const hasPositiveEvidence =
+    sub.submitCompleted &&
+    Array.isArray(sub.evidence.successText) &&
+    sub.evidence.successText.length > 0;
+  if (hasPositiveEvidence) return "confirmed";
+  if (sub.submitAttempted) return "needs_human_review";
+  return "needs_human_review";
+}
+
 function sameUrl(left: string, right: string): boolean {
   try {
     const a = new URL(left);
