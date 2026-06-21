@@ -4,6 +4,7 @@ import {
   ashbySnapshotToFormIR,
   buildAnswerDecision,
   canonicalizeJobUrl,
+  classifyOutcome,
   classifyQuestionSensitivity,
   computeApplicationIdempotencyKey,
   detectProviderFromUrl,
@@ -12,6 +13,7 @@ import {
   normalizeFormText,
   validationLabelMatchesQuestion,
   type QuestionIR,
+  type RunFormAutomationResult,
 } from "../src/form-engine/index.ts";
 import {
   buildAshbyQuestionNodes,
@@ -209,5 +211,51 @@ const confirmed = ashbyResultToSubmissionResult(confirmedAshbyResult);
 assert.equal(confirmed.status, "confirmed");
 assert.equal(confirmed.confidence, 0.99);
 assert.equal(confirmed.evidence.successText?.[0], "successfully submitted");
+
+// classifyOutcome replay guard tests (inc_voice_false_success)
+const confirmedWithEvidence: RunFormAutomationResult = {
+  provider: "ashby",
+  formIR: form,
+  submission: {
+    status: "confirmed",
+    provider: "ashby",
+    confidence: 0.99,
+    submitAttempted: true,
+    submitCompleted: true,
+    evidence: { successText: ["application submitted"], finalUrl: "https://jobs.ashbyhq.com/acme/123/application" },
+  },
+  evidence: { successText: ["application submitted"], finalUrl: "https://jobs.ashbyhq.com/acme/123/application" },
+  rawResult: null,
+};
+assert.equal(classifyOutcome(confirmedWithEvidence), "confirmed");
+
+const confirmedWithoutEvidence: RunFormAutomationResult = {
+  ...confirmedWithEvidence,
+  submission: {
+    ...confirmedWithEvidence.submission,
+    submitCompleted: true,
+    evidence: { finalUrl: "https://jobs.ashbyhq.com/acme/123/application" },
+  },
+  evidence: { finalUrl: "https://jobs.ashbyhq.com/acme/123/application" },
+};
+assert.equal(classifyOutcome(confirmedWithoutEvidence), "needs_human_review");
+
+const confirmedNotSubmitted: RunFormAutomationResult = {
+  ...confirmedWithEvidence,
+  submission: {
+    ...confirmedWithEvidence.submission,
+    submitAttempted: false,
+    submitCompleted: false,
+    evidence: { finalUrl: "https://jobs.ashbyhq.com/acme/123/application" },
+  },
+  evidence: { finalUrl: "https://jobs.ashbyhq.com/acme/123/application" },
+};
+assert.equal(classifyOutcome(confirmedNotSubmitted), "needs_human_review");
+
+const alreadyFailed: RunFormAutomationResult = {
+  ...confirmedWithEvidence,
+  submission: { ...confirmedWithEvidence.submission, status: "failed" },
+};
+assert.equal(classifyOutcome(alreadyFailed), "failed");
 
 console.log("Form engine tests passed");
