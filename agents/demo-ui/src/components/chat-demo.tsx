@@ -12,6 +12,28 @@ type ChatDemoProps = {
 
 type ChatPhase = "idle" | "userTyping" | "agentThinking" | "done";
 
+const CORRECTION_PATTERNS = [/\bdo not\b/i, /\bdon't\b/i, /\bonly\b/i, /\bjust\b/i];
+
+/** True when at least one user message contains a constraint the agent never echoed. */
+function hasUnacknowledgedCorrection(messages: ChatMessage[]): boolean {
+  const corrections = messages.filter(
+    (m) => m.role === "user" && CORRECTION_PATTERNS.some((p) => p.test(m.text)),
+  );
+  if (corrections.length === 0) return false;
+
+  const agentTexts = messages
+    .filter((m) => m.role === "agent")
+    .map((m) => m.text.toLowerCase());
+
+  return corrections.some((c) => {
+    const keywords = c.text
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length > 3);
+    return !agentTexts.some((a) => keywords.some((k) => a.includes(k)));
+  });
+}
+
 function Bubble({ message }: { message: ChatMessage }) {
   const isUser = message.role === "user";
 
@@ -58,6 +80,22 @@ function OutcomeLine({ choice, outcome }: { choice: ChatChoice; outcome: ChatDem
     <div className="imessage-time">
       <span className={outcome === "pass" ? "status-dot-pass" : "status-dot-fail"} />
       {choice.finalStatus}
+    </div>
+  );
+}
+
+function RecoveryMarker({ correctionIgnored }: { correctionIgnored: boolean }) {
+  if (!correctionIgnored) return null;
+
+  return (
+    <div
+      className="imessage-time"
+      data-promptetheus-recovery="intent-not-reclassified"
+      data-incident="inc_voice_false_success"
+      data-session="ses_voice_refund_false_success"
+    >
+      <span className="status-dot-fail" />
+      Recovery: agent did not reclassify intent after user correction
     </div>
   );
 }
@@ -238,6 +276,14 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
           {!choice && canShowActionCard ? <ActionCard choices={spec.choices} prompt={spec.prompt} onChoose={choose} /> : null}
           {initialTyping?.role === "agent" || phase === "agentThinking" ? <TypingBubble /> : null}
           {choice && phase === "done" ? <OutcomeLine choice={choice} outcome={spec.outcome} /> : null}
+          {choice && phase === "done" ? (
+            <RecoveryMarker
+              correctionIgnored={
+                spec.outcome === "fail" &&
+                hasUnacknowledgedCorrection(spec.initialMessages)
+              }
+            />
+          ) : null}
         </div>
 
         <div className="imessage-composer" aria-hidden="true">
