@@ -17,3 +17,5 @@ A small demo repository for experimenting with lightweight agent workflows.
 
 Keep this repo minimal and easy to fork while testing agent handoffs, review
 loops, and task decomposition patterns.
+
+<!-- Promptetheus closed test PR: manual-smoke / manual-smoke-session -->
