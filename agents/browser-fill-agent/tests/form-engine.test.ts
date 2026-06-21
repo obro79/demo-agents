@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  applyReplayGuard,
   ashbyResultToSubmissionResult,
   ashbySnapshotToFormIR,
   buildAnswerDecision,
@@ -209,5 +210,43 @@ const confirmed = ashbyResultToSubmissionResult(confirmedAshbyResult);
 assert.equal(confirmed.status, "confirmed");
 assert.equal(confirmed.confidence, 0.99);
 assert.equal(confirmed.evidence.successText?.[0], "successfully submitted");
+
+// --- Replay guard tests (inc_voice_false_success remediation) ---
+
+const guardPassthrough = applyReplayGuard({
+  status: "confirmed",
+  submitAttempted: true,
+  submitCompleted: true,
+  evidence: { successText: ["Application submitted"] },
+});
+assert.equal(guardPassthrough.status, "confirmed");
+assert.equal(guardPassthrough.replayGuardApplied, false);
+
+const guardDowngrade = applyReplayGuard({
+  status: "confirmed",
+  submitAttempted: true,
+  submitCompleted: false,
+  evidence: {},
+});
+assert.equal(guardDowngrade.status, "needs_human_review");
+assert.equal(guardDowngrade.replayGuardApplied, true);
+
+const guardNoEvidence = applyReplayGuard({
+  status: "likely_submitted",
+  submitAttempted: true,
+  submitCompleted: true,
+  evidence: { successText: [] },
+});
+assert.equal(guardNoEvidence.status, "needs_human_review");
+assert.equal(guardNoEvidence.replayGuardApplied, true);
+
+const guardUnrelated = applyReplayGuard({
+  status: "needs_human_review",
+  submitAttempted: false,
+  submitCompleted: false,
+  evidence: {},
+});
+assert.equal(guardUnrelated.status, "needs_human_review");
+assert.equal(guardUnrelated.replayGuardApplied, false);
 
 console.log("Form engine tests passed");

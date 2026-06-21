@@ -62,6 +62,33 @@ console.log(result.formIR.questions);
 console.log(result.submission.evidence);
 ```
 
+## Replay Guard (Promptetheus Remediation)
+
+**Incident:** `inc_voice_false_success` (session `ses_voice_refund_false_success`)
+**Source agent:** `refund-voice-agent@3.2.0`
+**Root cause:** The agent did not reclassify intent after the user's correction,
+continued the order-status flow, and treated a conversational ending as goal
+completion.
+
+The `applyReplayGuard` function in `src/form-engine/safety.ts` prevents the
+browser fill agent from reporting a successful outcome when evidence does not
+support it.  It checks two conditions before accepting a `"confirmed"` or
+`"likely_submitted"` status:
+
+1. `submitAttempted` and `submitCompleted` must both be true.
+2. `evidence.successText` must contain at least one entry.
+
+If either condition fails the status is downgraded to `"needs_human_review"`.
+
+```ts
+import { applyReplayGuard } from "./src/form-engine/index.ts";
+
+const guarded = applyReplayGuard(submissionResult);
+if (guarded.replayGuardApplied) {
+  console.warn("Replay guard downgraded outcome:", guarded.status);
+}
+```
+
 ## Validation
 
 Run the extracted unit coverage:

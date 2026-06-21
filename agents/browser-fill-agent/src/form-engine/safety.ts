@@ -1,9 +1,11 @@
 import type {
   AnswerDecision,
   AnswerSource,
+  EvidenceBundle,
   QuestionIR,
   QuestionSensitivity,
   SemanticClass,
+  SubmissionOutcome,
 } from "./types.ts";
 
 const HARD_TRUTH_PROMPTS = [
@@ -131,6 +133,40 @@ export function buildAnswerDecision(args: {
     confidence,
     maySubmit: true,
   };
+}
+
+/**
+ * Replay guard: prevents false-success outcomes by verifying that positive
+ * submission evidence actually exists before accepting a "confirmed" or
+ * "likely_submitted" status.  When evidence is missing or contradictory the
+ * status is downgraded to "needs_human_review".
+ *
+ * Addresses Promptetheus incident inc_voice_false_success where an agent
+ * reported goal completion without re-validating intent after a user
+ * correction.
+ */
+export function applyReplayGuard(result: {
+  status: SubmissionOutcome;
+  submitAttempted: boolean;
+  submitCompleted: boolean;
+  evidence: EvidenceBundle;
+}): { status: SubmissionOutcome; replayGuardApplied: boolean } {
+  if (result.status !== "confirmed" && result.status !== "likely_submitted") {
+    return { status: result.status, replayGuardApplied: false };
+  }
+
+  const hasSuccessText =
+    Array.isArray(result.evidence.successText) &&
+    result.evidence.successText.length > 0;
+
+  const submitConsistent =
+    result.submitAttempted && result.submitCompleted;
+
+  if (submitConsistent && hasSuccessText) {
+    return { status: result.status, replayGuardApplied: false };
+  }
+
+  return { status: "needs_human_review", replayGuardApplied: true };
 }
 
 function containsAny(text: string, patterns: string[]): boolean {
