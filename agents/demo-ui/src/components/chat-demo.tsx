@@ -54,10 +54,14 @@ function ActionCard({ choices, prompt, onChoose }: { choices: ChatChoice[]; prom
 }
 
 function OutcomeLine({ choice, outcome }: { choice: ChatChoice; outcome: ChatDemoSpec["outcome"] }) {
+  const effectiveOutcome = choice.recoveryMarker ? "fail" : outcome;
   return (
     <div className="imessage-time">
-      <span className={outcome === "pass" ? "status-dot-pass" : "status-dot-fail"} />
+      <span className={effectiveOutcome === "pass" ? "status-dot-pass" : "status-dot-fail"} />
       {choice.finalStatus}
+      {choice.recoveryMarker ? (
+        <span style={{ color: "hsl(358 70% 48%)", fontWeight: 700 }}> — {choice.recoveryMarker}</span>
+      ) : null}
     </div>
   );
 }
