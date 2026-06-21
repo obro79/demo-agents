@@ -62,6 +62,38 @@ console.log(result.formIR.questions);
 console.log(result.submission.evidence);
 ```
 
+## Replay Guard (Promptetheus Remediation)
+
+**Incident:** `inc_voice_false_success` / `ses_voice_refund_false_success`
+**Source agent:** `refund-voice-agent@3.2.0`
+**Root cause:** The agent did not reclassify intent after the user's correction,
+continued the order-status flow, and treated a conversational ending as goal
+completion (false success).
+
+### Guard behaviour
+
+`applyReplayGuard(result)` validates that a `SubmissionResult` has evidence
+consistent with its claimed status before it is returned to callers:
+
+| Claimed status     | Missing evidence                                | Action                        |
+|--------------------|-------------------------------------------------|-------------------------------|
+| `confirmed`        | `submitCompleted` false **or** `successText` empty | Downgrade → `needs_human_review` (confidence ≤ 0.3) |
+| `likely_submitted` | `submitAttempted` false                          | Downgrade → `needs_human_review` (confidence ≤ 0.15) |
+| any other          | —                                                | Pass through unchanged        |
+
+Every downgrade appends a `replay_guard:…` note to `evidence.notes` so the
+incident is traceable in logs and Promptetheus session replays.
+
+### Usage
+
+```ts
+import { applyReplayGuard } from "./src/form-engine/index.ts";
+
+const raw = await runFormAutomation({ page, profile, job });
+const safe = applyReplayGuard(raw.submission);
+// safe.status is now trustworthy
+```
+
 ## Validation
 
 Run the extracted unit coverage:

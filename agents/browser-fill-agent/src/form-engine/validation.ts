@@ -1,4 +1,4 @@
-import type { QuestionIR } from "./types.ts";
+import type { QuestionIR, SubmissionResult } from "./types.ts";
 
 export function extractMissingRequiredLabels(validationErrors: string[]): string[] {
   const labels: string[] = [];
@@ -38,4 +38,51 @@ export function normalizeFormText(input: string | null | undefined): string {
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
+}
+
+/**
+ * Replay guard: downgrades a submission result whose status is not supported
+ * by its own evidence. Prevents false-success classification when an agent
+ * treats a page transition or conversational ending as goal completion without
+ * explicit confirmation signals.
+ *
+ * Promptetheus incident ref: inc_voice_false_success
+ */
+export function applyReplayGuard(result: SubmissionResult): SubmissionResult {
+  if (result.status === "confirmed") {
+    const hasSuccessText =
+      Array.isArray(result.evidence.successText) &&
+      result.evidence.successText.length > 0;
+    if (!result.submitAttempted || !result.submitCompleted || !hasSuccessText) {
+      return {
+        ...result,
+        status: "needs_human_review",
+        confidence: Math.min(result.confidence, 0.3),
+        evidence: {
+          ...result.evidence,
+          notes: [
+            ...(result.evidence.notes ?? []),
+            "replay_guard:downgraded_from_confirmed—missing_confirmation_evidence",
+          ],
+        },
+      };
+    }
+  }
+
+  if (result.status === "likely_submitted" && !result.submitAttempted) {
+    return {
+      ...result,
+      status: "needs_human_review",
+      confidence: Math.min(result.confidence, 0.15),
+      evidence: {
+        ...result.evidence,
+        notes: [
+          ...(result.evidence.notes ?? []),
+          "replay_guard:downgraded_from_likely_submitted—no_submit_attempted",
+        ],
+      },
+    };
+  }
+
+  return result;
 }
