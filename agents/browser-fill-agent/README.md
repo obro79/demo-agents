@@ -62,6 +62,40 @@ console.log(result.formIR.questions);
 console.log(result.submission.evidence);
 ```
 
+## Replay Guard
+
+A post-completion gate that prevents false-success reporting when the upstream
+dispatcher's intent may be stale. Added in response to Promptetheus incident
+`inc_voice_false_success` where a voice agent continued an order-status flow
+after the user corrected to a refund request, then treated the conversational
+ending as goal completion.
+
+The guard demotes an optimistic outcome (`confirmed` / `likely_submitted`) to
+`needs_human_review` when either:
+
+1. **Intent mismatch** — the `dispatchedIntent` differs from the user's most
+   recently `confirmedIntent`.
+2. **No hard evidence** — the result claims success but lacks concrete form-level
+   signals (success text, application ID, 2xx submit response, or
+   `submitAttempted && submitCompleted`).
+
+### Usage
+
+```ts
+import { evaluateReplayGuard } from "./src/form-engine/replay-guard.ts";
+
+const guard = evaluateReplayGuard({
+  submission: result.submission,
+  dispatchedIntent: "order_status",
+  confirmedIntent: "refund",         // user corrected mid-conversation
+});
+
+if (!guard.accepted) {
+  // outcome demoted — do not report success upstream
+  console.warn(guard.demotionReason);
+}
+```
+
 ## Validation
 
 Run the extracted unit coverage:
