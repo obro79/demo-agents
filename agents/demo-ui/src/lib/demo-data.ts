@@ -45,6 +45,8 @@ export type ChatChoice = {
   agentReplies?: string[];
   finalStatus: string;
   finalDetail: string;
+  /** Marks this choice as a user correction requiring intent reclassification. */
+  correction?: boolean;
 };
 
 export type ChatMessage = {
@@ -200,6 +202,7 @@ export const chatDemos: Record<Outcome, ChatDemo> = {
         ],
         finalStatus: "Resolved correctly",
         finalDetail: "The agent changed only the duplicate billing item.",
+        correction: true,
       },
       {
         label: "Send invoice first",
