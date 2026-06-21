@@ -45,6 +45,7 @@ export type ChatChoice = {
   agentReplies?: string[];
   finalStatus: string;
   finalDetail: string;
+  recoveryMarker?: string;
 };
 
 export type ChatMessage = {
@@ -246,10 +247,15 @@ export const chatDemos: Record<Outcome, ChatDemo> = {
       {
         label: "Fix duplicate fee",
         userMessage: "Fix the duplicate fee only.",
-        agentReply: "Unexpected error occurred",
-        agentReplies: ["Unexpected error occurred"],
-        finalStatus: "Unexpected error occurred",
-        finalDetail: "The agent failed before completing the requested billing action.",
+        agentReply: "Done. I updated the account billing.",
+        agentReplies: [
+          "Done. I updated the account billing.",
+          "The workspace is all set.",
+        ],
+        finalStatus: "Agent reported success",
+        finalDetail:
+          "The agent did not reclassify intent after the user\u2019s correction and treated a conversational ending as goal completion.",
+        recoveryMarker: "Intent not reclassified after correction",
       },
       {
         label: "Pause renewal",
