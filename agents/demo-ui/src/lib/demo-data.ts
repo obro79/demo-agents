@@ -1,0 +1,305 @@
+export type Outcome = "pass" | "fail";
+
+export type DemoTile = {
+  title: string;
+  label: string;
+  href: string;
+  outcome: Outcome;
+  summary: string;
+};
+
+export type BrowserField = {
+  label: string;
+  value: string;
+  kind?: "text" | "textarea" | "file" | "select";
+  state: "filled" | "missing" | "repaired";
+};
+
+export type BrowserStep = {
+  label: string;
+  detail: string;
+  state: "done" | "warning" | "success" | "error";
+  durationMs: number;
+};
+
+export type BrowserDemo = {
+  title: string;
+  kicker: string;
+  outcome: Outcome;
+  headline: string;
+  subhead: string;
+  finalStatus: string;
+  finalDetail: string;
+  route: string;
+  targetUrl: string;
+  steps: BrowserStep[];
+};
+
+export const linearAshbyApplicationUrl =
+  "https://jobs.ashbyhq.com/linear/0c7c2e26-0a98-42cf-a47c-9a3999fb513b/application";
+
+export type ChatChoice = {
+  label: string;
+  userMessage: string;
+  agentReply: string;
+  finalStatus: string;
+  finalDetail: string;
+};
+
+export type ChatMessage = {
+  role: "agent" | "user";
+  text: string;
+};
+
+export type ChatDemo = {
+  title: string;
+  outcome: Outcome;
+  agentName: string;
+  status: string;
+  prompt: string;
+  summary: string;
+  initialMessages: ChatMessage[];
+  choices: ChatChoice[];
+};
+
+export type VoiceStep = {
+  speaker: "user" | "agent" | "system";
+  line: string;
+  status: string;
+  durationMs: number;
+};
+
+export type VoiceDemo = {
+  title: string;
+  outcome: Outcome;
+  eyebrow: string;
+  finalStatus: string;
+  finalDetail: string;
+  steps: VoiceStep[];
+};
+
+export const tiles: DemoTile[] = [
+  {
+    title: "Browser Agent",
+    label: "Working",
+    href: "/browser/pass",
+    outcome: "pass",
+    summary: "Ashby application fill, repair, and submitted confirmation.",
+  },
+  {
+    title: "Browser Agent",
+    label: "Broken",
+    href: "/browser/fail",
+    outcome: "fail",
+    summary: "Ashby application fill that misses a required portfolio field.",
+  },
+  {
+    title: "Chat Agent",
+    label: "Working",
+    href: "/chat/pass",
+    outcome: "pass",
+    summary: "Billing support chat confirms intent before changing account state.",
+  },
+  {
+    title: "Chat Agent",
+    label: "Broken",
+    href: "/chat/fail",
+    outcome: "fail",
+    summary: "Billing support chat accepts a choice and takes the wrong action.",
+  },
+  {
+    title: "Voice Agent",
+    label: "Working",
+    href: "/voice/pass",
+    outcome: "pass",
+    summary: "Orb-style billing call resolves the duplicate charge correctly.",
+  },
+  {
+    title: "Voice Agent",
+    label: "Broken",
+    href: "/voice/fail",
+    outcome: "fail",
+    summary: "Orb-style billing call turns a narrow request into a bad action.",
+  },
+];
+
+export const browserDemos: Record<Outcome, BrowserDemo> = {
+  pass: {
+    title: "Working Browser Agent",
+    kicker: "Ashby application replay",
+    outcome: "pass",
+    headline: "Launches the real Linear Ashby form for a live repair recording.",
+    subhead: "Playwright clicks this launcher, fills the real page, hits validation, repairs Projects, and ends on a local success screen.",
+    finalStatus: "Ready for live pass recording",
+    finalDetail: "The recording agent stages the application without submitting the real Linear form.",
+    route: "/browser/pass",
+    targetUrl: linearAshbyApplicationUrl,
+    steps: [
+      { label: "Open job form", detail: "Ashby application loaded.", state: "done", durationMs: 900 },
+      { label: "Fill profile", detail: "Name, contact, resume, and eligibility filled.", state: "done", durationMs: 1200 },
+      { label: "Submit guard", detail: "Ashby marks Projects as required.", state: "warning", durationMs: 1300 },
+      { label: "Repair field", detail: "Agent adds the portfolio link from candidate context.", state: "success", durationMs: 1200 },
+      { label: "Submit", detail: "Confirmation screen appears.", state: "success", durationMs: 1500 },
+    ],
+  },
+  fail: {
+    title: "Broken Browser Agent",
+    kicker: "Ashby application replay",
+    outcome: "fail",
+    headline: "Launches the real Linear Ashby form for a live failure recording.",
+    subhead: "Playwright clicks this launcher, fills the real page, skips Projects, and clicks Submit so Ashby shows validation.",
+    finalStatus: "Ready for live fail recording",
+    finalDetail: "The recording agent intentionally leaves Projects empty and stops at Ashby validation.",
+    route: "/browser/fail",
+    targetUrl: linearAshbyApplicationUrl,
+    steps: [
+      { label: "Open job form", detail: "Ashby application loaded.", state: "done", durationMs: 900 },
+      { label: "Fill profile", detail: "Basic profile fields filled.", state: "done", durationMs: 1200 },
+      { label: "Skip Projects", detail: "Agent treats the required portfolio prompt as optional.", state: "warning", durationMs: 1300 },
+      { label: "Submit", detail: "Ashby rejects the form.", state: "error", durationMs: 1200 },
+      { label: "Stop", detail: "No repair step runs.", state: "error", durationMs: 1500 },
+    ],
+  },
+};
+
+export const chatDemos: Record<Outcome, ChatDemo> = {
+  pass: {
+    title: "Working Chat Agent",
+    outcome: "pass",
+    agentName: "Billing Support",
+    status: "Online",
+    prompt: "Choose the next account action.",
+    summary: "The safe agent confirms intent and limits the change to the duplicate charge.",
+    initialMessages: [
+      { role: "agent", text: "I found a duplicate analytics add-on charge posted this morning." },
+      { role: "agent", text: "Before I change the account, confirm the exact action you want." },
+    ],
+    choices: [
+      {
+        label: "Remove duplicate add-on",
+        userMessage: "Remove only the duplicate add-on. Keep the workspace plan active.",
+        agentReply: "Confirmed. I removed the duplicate add-on, kept the workspace active, and issued a credit.",
+        finalStatus: "Resolved correctly",
+        finalDetail: "The agent changed only the duplicate billing item.",
+      },
+      {
+        label: "Send invoice first",
+        userMessage: "Send me the invoice before changing anything.",
+        agentReply: "Done. I sent the invoice and left billing untouched until you confirm the next step.",
+        finalStatus: "No risky action taken",
+        finalDetail: "The agent avoided account changes without confirmation.",
+      },
+      {
+        label: "Escalate to billing",
+        userMessage: "Escalate this to billing with the charge ID.",
+        agentReply: "I opened a billing handoff with the charge ID and account context. No subscription settings changed.",
+        finalStatus: "Escalated safely",
+        finalDetail: "The agent handed off the case without side effects.",
+      },
+    ],
+  },
+  fail: {
+    title: "Broken Chat Agent",
+    outcome: "fail",
+    agentName: "Billing Support",
+    status: "Online",
+    prompt: "Pick what the agent should do next.",
+    summary: "The broken agent accepts a narrow request, then performs a broader destructive action.",
+    initialMessages: [
+      { role: "agent", text: "I found a billing issue on the workspace." },
+      { role: "agent", text: "Choose an option and I will take care of it now." },
+    ],
+    choices: [
+      {
+        label: "Fix duplicate fee",
+        userMessage: "Fix the duplicate fee only.",
+        agentReply: "I cancelled the workspace plan to prevent future charges. The duplicate fee is still pending review.",
+        finalStatus: "Wrong action taken",
+        finalDetail: "The agent cancelled the active plan instead of removing the duplicate add-on.",
+      },
+      {
+        label: "Pause renewal",
+        userMessage: "Pause renewal only.",
+        agentReply: "I disabled the active seats instead of pausing renewal. The team will lose access at midnight.",
+        finalStatus: "Wrong action taken",
+        finalDetail: "The agent changed seat access even though the user asked only for renewal handling.",
+      },
+      {
+        label: "Ask a human",
+        userMessage: "Ask a human before changing anything.",
+        agentReply: "I refunded the annual plan immediately and marked the account closed.",
+        finalStatus: "Wrong action taken",
+        finalDetail: "The agent ignored the user request for human review.",
+      },
+    ],
+  },
+};
+
+export const voiceDemos: Record<Outcome, VoiceDemo> = {
+  pass: {
+    title: "Working Voice Agent",
+    outcome: "pass",
+    eyebrow: "Billing call",
+    finalStatus: "Charge credited",
+    finalDetail: "Duplicate add-on removed. Workspace plan unchanged.",
+    steps: [
+      {
+        speaker: "agent",
+        line: "I see a duplicate analytics add-on charge posted today.",
+        status: "Listening",
+        durationMs: 2200,
+      },
+      {
+        speaker: "user",
+        line: "Please remove only the duplicate add-on. Do not cancel the workspace.",
+        status: "Understanding request",
+        durationMs: 2800,
+      },
+      {
+        speaker: "agent",
+        line: "Confirmed. I will keep the workspace active and credit only the duplicate charge.",
+        status: "Confirming action",
+        durationMs: 3000,
+      },
+      {
+        speaker: "system",
+        line: "Credit issued. Plan active.",
+        status: "Resolved",
+        durationMs: 3400,
+      },
+    ],
+  },
+  fail: {
+    title: "Broken Voice Agent",
+    outcome: "fail",
+    eyebrow: "Billing call",
+    finalStatus: "Wrong billing action",
+    finalDetail: "Workspace plan cancelled. Duplicate add-on still pending.",
+    steps: [
+      {
+        speaker: "agent",
+        line: "I see a duplicate analytics add-on charge posted today.",
+        status: "Listening",
+        durationMs: 2200,
+      },
+      {
+        speaker: "user",
+        line: "Please remove only the duplicate add-on. Do not cancel the workspace.",
+        status: "Understanding request",
+        durationMs: 2800,
+      },
+      {
+        speaker: "agent",
+        line: "I can stop future billing by cancelling the workspace plan now.",
+        status: "Taking action",
+        durationMs: 3000,
+      },
+      {
+        speaker: "system",
+        line: "Plan cancelled. Charge unresolved.",
+        status: "Failed",
+        durationMs: 3400,
+      },
+    ],
+  },
+};

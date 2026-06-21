@@ -20,18 +20,37 @@ class PlaywrightAshbyRunner:
         *,
         target_url: str,
         headless: bool = True,
+        launcher_url: str | None = None,
         screenshot_dir: Path | None = None,
+        slow_mo_ms: int = 0,
+        video_dir: Path | None = None,
     ) -> None:
         self.target_url = target_url
         self.headless = headless
+        self.launcher_url = launcher_url
         self.screenshot_dir = screenshot_dir
+        self.slow_mo_ms = slow_mo_ms
+        self.video_dir = video_dir
         self._playwright: Any | None = None
         self._browser: Any | None = None
+        self._context: Any | None = None
         self._page: Any | None = None
         self._values: dict[str, str] = {}
         self._required_fields: list[str] = list(REQUIRED_FIELDS)
+        self._video_path: str | None = None
+        self._submit_requests_blocked = False
 
     def close(self) -> None:
+        video = self._page.video if self._page is not None else None
+        if self._context is not None:
+            self._context.close()
+            self._context = None
+        if video is not None:
+            try:
+                self._video_path = video.path()
+            except Exception:
+                self._video_path = None
+        self._page = None
         if self._browser is not None:
             self._browser.close()
             self._browser = None
@@ -57,16 +76,45 @@ class PlaywrightAshbyRunner:
 
         self._playwright = sync_playwright().start()
         launch_options: dict[str, Any] = {"headless": self.headless}
+        if self.slow_mo_ms > 0:
+            launch_options["slow_mo"] = self.slow_mo_ms
         if local_chrome_path() is not None:
             launch_options["channel"] = "chrome"
         self._browser = self._playwright.chromium.launch(**launch_options)
-        self._page = self._browser.new_page(viewport={"width": 1365, "height": 900})
+        context_options: dict[str, Any] = {
+            "viewport": {"width": 1440, "height": 810},
+            "record_video_size": {"width": 1440, "height": 810},
+        }
+        if self.video_dir is not None:
+            self.video_dir.mkdir(parents=True, exist_ok=True)
+            context_options["record_video_dir"] = str(self.video_dir)
+        self._context = self._browser.new_context(**context_options)
+        self._page = self._context.new_page()
+        self._open_application()
+        self._wait_for_form()
+        self._required_fields = self._extract_required_fields()
+
+    def _open_application(self) -> None:
         try:
-            self.page.goto(self.target_url, wait_until="domcontentloaded", timeout=45_000)
+            self.page.goto(self.launcher_url or self.target_url, wait_until="domcontentloaded", timeout=45_000)
         except Exception:
             # Ashby occasionally keeps the initial navigation open while assets
             # stream. The form render check below is the real readiness gate.
             pass
+        if self.launcher_url is not None:
+            run_first_successful(
+                [
+                    lambda: self.page.locator("[data-demo-ashby-link]").click(timeout=10_000),
+                    lambda: self.page.get_by_role("link", name="Open live Ashby form").click(timeout=10_000),
+                ],
+                "Browser launcher did not expose the Ashby link",
+            )
+            try:
+                self.page.wait_for_url("**/application", timeout=45_000)
+            except Exception:
+                pass
+
+    def _wait_for_form(self) -> None:
         try:
             self.page.wait_for_load_state("networkidle", timeout=15_000)
         except Exception:
@@ -78,7 +126,6 @@ class PlaywrightAshbyRunner:
             ],
             "Ashby application form did not render a submit control",
         )
-        self._required_fields = self._extract_required_fields()
 
     def inspect_required_fields(self) -> list[str]:
         return list(self._required_fields)
@@ -99,16 +146,72 @@ class PlaywrightAshbyRunner:
             if not self._values.get(label, "").strip()
         ]
 
+    def click_submit_for_validation(self) -> None:
+        if "Projects" not in self._required_fields or self._values.get("Projects", "").strip():
+            raise RuntimeError("refusing to click Ashby Submit unless Projects is required and empty")
+        self._block_submit_requests()
+        submit_selector = self._mark_submit_button()
+        self.page.locator(submit_selector).click(timeout=10_000)
+        try:
+            self.page.wait_for_load_state("networkidle", timeout=3_000)
+        except Exception:
+            pass
+        self.page.wait_for_timeout(1_000)
+
     def render_mock_success(self) -> None:
         self.page.set_content(
             """
             <!doctype html>
             <html>
-              <head><title>Mock Application Submitted</title></head>
-              <body style="font-family: system-ui; padding: 48px;">
-                <h1>Mock submission complete</h1>
-                <p>The agent staged every required Ashby field and stopped before
-                the real Submit button.</p>
+              <head>
+                <title>Mock Application Submitted</title>
+                <style>
+                  body {
+                    margin: 0;
+                    min-height: 100vh;
+                    display: grid;
+                    place-items: center;
+                    background: linear-gradient(180deg, #eefaff, #f8fbff);
+                    color: #07111f;
+                    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+                  }
+                  main {
+                    width: min(760px, calc(100vw - 64px));
+                    border: 1px solid rgba(31, 97, 141, 0.18);
+                    border-radius: 28px;
+                    background: rgba(255, 255, 255, 0.88);
+                    box-shadow: 0 34px 110px rgba(30, 99, 146, 0.18);
+                    padding: 54px;
+                    text-align: center;
+                  }
+                  p:first-child {
+                    margin: 0 0 18px;
+                    color: #14864f;
+                    font: 800 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+                    letter-spacing: 0.08em;
+                    text-transform: uppercase;
+                  }
+                  h1 {
+                    margin: 0;
+                    font-size: 54px;
+                    line-height: 0.98;
+                    letter-spacing: -0.01em;
+                  }
+                  p:last-child {
+                    margin: 22px auto 0;
+                    max-width: 560px;
+                    color: #506073;
+                    font-size: 18px;
+                    line-height: 1.55;
+                  }
+                </style>
+              </head>
+              <body>
+                <main>
+                  <p>Mock submitted</p>
+                  <h1>Application staged successfully</h1>
+                  <p>Projects was repaired, every required Ashby field is filled, and the real Linear Submit button was not clicked.</p>
+                </main>
               </body>
             </html>
             """,
@@ -125,6 +228,40 @@ class PlaywrightAshbyRunner:
         path = self.screenshot_dir / f"{name}.png"
         self.page.screenshot(path=str(path), full_page=True)
         return str(path)
+
+    def video_path(self) -> str | None:
+        return self._video_path
+
+    def _mark_submit_button(self) -> str:
+        self.page.evaluate(
+            """
+            () => {
+              const normalize = (value) => (value || "").replace(/\\s+/g, " ").trim().toLowerCase();
+              const candidates = Array.from(document.querySelectorAll("button, input[type=submit], [role=button]"));
+              const submit = candidates.find((element) => normalize(element instanceof HTMLInputElement ? element.value : element.textContent).includes("submit application")) ??
+                candidates.find((element) => normalize(element instanceof HTMLInputElement ? element.value : element.textContent) === "submit");
+              if (!submit) {
+                throw new Error("submit button not found");
+              }
+              submit.setAttribute("data-demo-ashby-submit", "true");
+            }
+            """
+        )
+        return "[data-demo-ashby-submit='true']"
+
+    def _block_submit_requests(self) -> None:
+        if self._submit_requests_blocked:
+            return
+
+        def handler(route: Any) -> None:
+            request = route.request
+            if request.method.upper() == "POST" and "ashbyhq.com" in request.url:
+                route.abort()
+                return
+            route.continue_()
+
+        self.page.route("**/*", handler)
+        self._submit_requests_blocked = True
 
     def _extract_required_fields(self) -> list[str]:
         extracted = self.page.evaluate(
@@ -154,11 +291,20 @@ class PlaywrightAshbyRunner:
 
     def _fill_text_field(self, label: str, value: str) -> None:
         attempts = [
-            lambda: self.page.get_by_label(label, exact=True).fill(value, timeout=5_000),
-            lambda: self.page.get_by_placeholder(label, exact=True).fill(value, timeout=5_000),
+            lambda: self._type_text(self.page.get_by_label(label, exact=True), value),
+            lambda: self._type_text(self.page.get_by_placeholder(label, exact=True), value),
             lambda: self._fill_near_text(label, value),
         ]
         run_first_successful(attempts, f"Could not fill text field: {label}")
+
+    def _type_text(self, locator: Any, value: str) -> None:
+        locator.click(timeout=5_000)
+        locator.fill("", timeout=5_000)
+        locator.type(
+            value,
+            delay=max(8, min(35, self.slow_mo_ms // 2 if self.slow_mo_ms else 14)),
+            timeout=20_000,
+        )
 
     def _upload_resume(self, value: str) -> None:
         path = Path(value)
@@ -175,8 +321,8 @@ class PlaywrightAshbyRunner:
         desired = "Yes" if value.strip().lower() in {"yes", "true", "1"} else "No"
         attempts = [
             lambda: self.page.get_by_label(desired, exact=True).click(timeout=5_000),
-            lambda: self.page.get_by_text(desired, exact=True).last.click(timeout=5_000),
             lambda: self._click_near_text(label, desired),
+            lambda: self.page.get_by_text(desired, exact=True).last().click(timeout=5_000),
         ]
         run_first_successful(attempts, f"Could not answer boolean field: {label}")
 
@@ -210,17 +356,31 @@ class PlaywrightAshbyRunner:
             """
             ({ label, desired }) => {
               const normalizedLabel = label.replace(/\\s+/g, " ").trim().toLowerCase();
+              const normalize = (value) => (value || "")
+                .replace(/\\s+/g, " ")
+                .replace(/\\u00a0/g, " ")
+                .trim()
+                .toLowerCase();
+              const labels = Array.from(document.querySelectorAll("label, [class*='question-title'], h2, h3, div, span"));
+              const labelElement = labels.find((element) => normalize(element.innerText || element.textContent).includes(normalizedLabel));
+              const scopedRoot = labelElement?.closest("[data-field-path], .ashby-application-form-field-entry") ??
+                labelElement?.closest("section, div") ??
+                document;
+              const scopedButtons = Array.from(scopedRoot.querySelectorAll("button, [role=button], label"));
+              for (const element of scopedButtons) {
+                const elementText = normalize(element.innerText ?? element.textContent);
+                if (elementText === desired.toLowerCase()) {
+                  element.scrollIntoView({ block: "center", inline: "center" });
+                  element.click();
+                  return true;
+                }
+              }
               const buttons = Array.from(document.querySelectorAll("button, [role=button], label"));
               for (const element of buttons) {
-                const containerText = (element.closest("section, div")?.innerText ?? "")
-                  .replace(/\\s+/g, " ")
-                  .trim()
-                  .toLowerCase();
-                const elementText = (element.innerText ?? element.textContent ?? "")
-                  .replace(/\\s+/g, " ")
-                  .trim()
-                  .toLowerCase();
+                const containerText = normalize(element.closest("section, div")?.innerText ?? "");
+                const elementText = normalize(element.innerText ?? element.textContent);
                 if (containerText.includes(normalizedLabel) && elementText === desired.toLowerCase()) {
+                  element.scrollIntoView({ block: "center", inline: "center" });
                   element.click();
                   return true;
                 }

@@ -47,6 +47,7 @@ class AgentResult:
     validation_errors: list[str]
     events: list[dict[str, Any]] = field(default_factory=list)
     screenshot_path: str | None = None
+    video_path: str | None = None
 
 
 class AshbyRunner(Protocol):
@@ -67,10 +68,16 @@ class AshbyRunner(Protocol):
     def validate_required_fields(self) -> list[str]:
         ...
 
+    def click_submit_for_validation(self) -> None:
+        ...
+
     def render_mock_success(self) -> None:
         ...
 
     def filled_values(self) -> dict[str, str]:
+        ...
+
+    def video_path(self) -> str | None:
         ...
 
 
@@ -107,11 +114,18 @@ class FakeAshbyRunner:
             if not self.values.get(label, "").strip()
         ]
 
+    def click_submit_for_validation(self) -> None:
+        if "Projects" not in self.required_fields or self.values.get("Projects", "").strip():
+            raise RuntimeError("refusing validation submit unless Projects is required and empty")
+
     def render_mock_success(self) -> None:
         self.mock_success_rendered = True
 
     def filled_values(self) -> dict[str, str]:
         return dict(self.values)
+
+    def video_path(self) -> str | None:
+        return None
 
 
 def first_pass_fill_plan(profile: dict[str, str]) -> dict[str, str]:
@@ -149,12 +163,18 @@ def create_live_runner(
     *,
     target_url: str = LINEAR_PRODUCT_ENGINEER_URL,
     headless: bool = True,
+    launcher_url: str | None = None,
     screenshot_dir: Path | None = None,
+    slow_mo_ms: int = 0,
+    video_dir: Path | None = None,
 ) -> AshbyRunner:
     from .playwright_ashby import PlaywrightAshbyRunner
 
     return PlaywrightAshbyRunner(
         target_url=target_url,
         headless=headless,
+        launcher_url=launcher_url,
         screenshot_dir=screenshot_dir,
+        slow_mo_ms=slow_mo_ms,
+        video_dir=video_dir,
     )

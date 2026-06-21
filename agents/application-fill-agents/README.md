@@ -35,6 +35,31 @@ python -m playwright install chromium
 
 ## Run
 
+Record the live browser pass demo through the local launcher:
+
+```bash
+PYTHONPATH="/Users/owenfisher/Desktop/projects/demo-agents/agents/application-fill-agents" \
+python -m application_fill_agents.record_browser_demo \
+  --mode pass \
+  --launcher http://localhost:3020/browser/pass \
+  --video-dir /private/tmp/demo-agent-recordings
+```
+
+Record the live browser fail demo:
+
+```bash
+PYTHONPATH="/Users/owenfisher/Desktop/projects/demo-agents/agents/application-fill-agents" \
+python -m application_fill_agents.record_browser_demo \
+  --mode fail \
+  --launcher http://localhost:3020/browser/fail \
+  --video-dir /private/tmp/demo-agent-recordings
+```
+
+The pass recording fills the real Linear Ashby form, triggers validation while
+`Projects` is empty, repairs `Projects`, and then renders a local success screen.
+It does not submit the real Linear application. The fail recording intentionally
+stops on Ashby validation.
+
 Run the live browser demo headless:
 
 ```bash
