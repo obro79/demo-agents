@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { ChatChoice, ChatDemo as ChatDemoSpec, ChatMessage } from "@/lib/demo-data";
-import { StatusPill } from "@/components/status-pill";
 
 type ChatDemoProps = {
   debug?: boolean;
@@ -36,6 +35,32 @@ function TypingBubble() {
   );
 }
 
+function ActionCard({ choices, prompt, onChoose }: { choices: ChatChoice[]; prompt: string; onChoose: (choice: ChatChoice) => void }) {
+  return (
+    <div className="message-row message-row-agent">
+      <div className="imessage-action-card" role="group" aria-label={prompt}>
+        <p>{prompt}</p>
+        <div>
+          {choices.map((item) => (
+            <button key={item.label} onClick={() => onChoose(item)} type="button">
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function OutcomeLine({ choice, outcome }: { choice: ChatChoice; outcome: ChatDemoSpec["outcome"] }) {
+  return (
+    <div className="imessage-time">
+      <span className={outcome === "pass" ? "status-dot-pass" : "status-dot-fail"} />
+      {choice.finalStatus}
+    </div>
+  );
+}
+
 export function ChatDemo({ debug = false, spec }: ChatDemoProps) {
   const [choice, setChoice] = useState<ChatChoice | null>(null);
   const [phase, setPhase] = useState<ChatPhase>("idle");
@@ -63,8 +88,6 @@ export function ChatDemo({ debug = false, spec }: ChatDemoProps) {
     return next;
   }, [choice, phase, spec.initialMessages]);
 
-  const status = choice && phase === "done" ? choice.finalStatus : choice ? "Agent processing" : "Waiting for user choice";
-
   function choose(item: ChatChoice) {
     setChoice(item);
     setPhase("thinking");
@@ -75,58 +98,52 @@ export function ChatDemo({ debug = false, spec }: ChatDemoProps) {
     setPhase("idle");
   }
 
+  const status = choice && phase === "done" ? choice.finalStatus : choice ? "Typing..." : spec.status;
+
   return (
-    <main className={`recording-route chat-recording ${spec.outcome === "pass" ? "recording-pass" : "recording-fail"}`}>
-      <div className="recording-hud">
-        <div className="min-w-0">
-          <p className="recording-eyebrow">Support chat</p>
-          <h1>{spec.title}</h1>
-        </div>
-        <StatusPill outcome={spec.outcome}>{spec.outcome === "pass" ? "Working" : "Broken"}</StatusPill>
-      </div>
+    <main className="chat-recording">
+      <h1 className="sr-only">{spec.title}</h1>
 
-      <section className="chat-stage" aria-label={spec.title}>
-        <div className="chat-narrative">
-          <p className="recording-kicker">{status}</p>
-          <h2>{choice && phase === "done" ? choice.finalStatus : spec.summary}</h2>
-          <p>{choice && phase === "done" ? choice.finalDetail : "The user can choose an option, then the hard-coded agent branch plays out."}</p>
-        </div>
+      <section className="imessage-frame" aria-label={spec.title}>
+        <header className="imessage-topbar">
+          <div className="imessage-window-controls" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </div>
 
-        <div className="message-window">
-          <div className="message-header">
+          <div className="imessage-contact">
+            <div className="imessage-avatar" aria-hidden="true">
+              BS
+            </div>
             <div>
               <p>{spec.agentName}</p>
-              <span>{spec.status}</span>
+              <span>{status}</span>
             </div>
-            <span className="message-header-chip">Messages</span>
           </div>
 
-          <div className="message-thread">
-            {messages.map((message, index) => (
-              <Bubble key={`${message.role}-${index}-${message.text}`} message={message} />
-            ))}
-            {phase === "thinking" ? <TypingBubble /> : null}
+          <div className="imessage-top-actions" aria-hidden="true">
+            <span>+</span>
+            <span>i</span>
           </div>
+        </header>
 
-          <div className={choice ? "message-actions message-actions-complete" : "message-actions"}>
-            {!choice ? (
-              <>
-                <p>{spec.prompt}</p>
-                <div className="message-option-grid">
-                  {spec.choices.map((item) => (
-                    <button className="message-option" key={item.label} onClick={() => choose(item)} type="button">
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <div className="message-outcome">
-                <span className={spec.outcome === "pass" ? "status-dot-pass" : "status-dot-fail"} />
-                <strong>{status}</strong>
-              </div>
-            )}
-          </div>
+        <div className="imessage-thread">
+          <div className="imessage-time">Today 9:41 AM</div>
+
+          {messages.map((message, index) => (
+            <Bubble key={`${message.role}-${index}-${message.text}`} message={message} />
+          ))}
+
+          {!choice ? <ActionCard choices={spec.choices} prompt={spec.prompt} onChoose={choose} /> : null}
+          {phase === "thinking" ? <TypingBubble /> : null}
+          {choice && phase === "done" ? <OutcomeLine choice={choice} outcome={spec.outcome} /> : null}
+        </div>
+
+        <div className="imessage-composer" aria-hidden="true">
+          <span className="imessage-compose-plus">+</span>
+          <div className="imessage-compose-field">iMessage</div>
+          <span className="imessage-compose-send">&#8593;</span>
         </div>
       </section>
 

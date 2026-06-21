@@ -15,26 +15,35 @@ export default function Home() {
         </header>
 
         <div className="launcher-grid">
-          {tiles.map((tile) => (
-            <article className="launcher-card" key={tile.href}>
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <StatusPill outcome={tile.outcome}>{tile.label}</StatusPill>
-                  <h2>{tile.title}</h2>
+          {tiles.map((tile) => {
+            const opensStandalone = tile.href.startsWith("/chat");
+
+            return (
+              <article className="launcher-card" key={tile.href}>
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <StatusPill outcome={tile.outcome}>{tile.label}</StatusPill>
+                    <h2>{tile.title}</h2>
+                  </div>
+                  <span className="mono text-xs text-[hsl(var(--muted-foreground))]">{tile.href}</span>
                 </div>
-                <span className="mono text-xs text-[hsl(var(--muted-foreground))]">{tile.href}</span>
-              </div>
-              <p>{tile.summary}</p>
-              <div className="launcher-actions">
-                <Link className="demo-button demo-button-primary" href={tile.href}>
-                  Open
-                </Link>
-                <Link className="demo-button" href={`${tile.href}?debug=1`}>
-                  Debug
-                </Link>
-              </div>
-            </article>
-          ))}
+                <p>{tile.summary}</p>
+                <div className="launcher-actions">
+                  <Link
+                    className="demo-button demo-button-primary"
+                    href={tile.href}
+                    rel={opensStandalone ? "noreferrer" : undefined}
+                    target={opensStandalone ? "_blank" : undefined}
+                  >
+                    Open
+                  </Link>
+                  <Link className="demo-button" href={`${tile.href}?debug=1`}>
+                    Debug
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
     </main>
