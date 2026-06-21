@@ -1242,6 +1242,18 @@ select.ashby-input {
   font-weight: 600;
 }
 
+.imessage-recovery-marker {
+  flex-direction: column;
+  gap: 4px;
+  color: hsl(var(--destructive));
+}
+
+.imessage-recovery-hint {
+  font-size: 0.68rem;
+  font-weight: 400;
+  color: #8e8e93;
+}
+
 .imessage-composer {
   display: flex;
   min-width: 0;
