@@ -10,7 +10,7 @@ type ChatDemoProps = {
   spec: ChatDemoSpec;
 };
 
-type ChatPhase = "idle" | "userTyping" | "agentThinking" | "done";
+type ChatPhase = "idle" | "userTyping" | "agentThinking" | "intentCheck" | "done";
 
 function Bubble({ message }: { message: ChatMessage }) {
   const isUser = message.role === "user";
@@ -49,6 +49,15 @@ function ActionCard({ choices, prompt, onChoose }: { choices: ChatChoice[]; prom
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+function RecoveryMarker() {
+  return (
+    <div className="imessage-time" role="status">
+      <span className="status-dot-fail" />
+      Intent not reclassified — recovery needed
     </div>
   );
 }
@@ -134,11 +143,24 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
     }
 
     const timeout = window.setTimeout(() => {
-      setPhase("done");
+      setPhase("intentCheck");
     }, 980);
 
     return () => window.clearTimeout(timeout);
   }, [choice, phase]);
+
+  useEffect(() => {
+    if (!choice || phase !== "intentCheck") {
+      return;
+    }
+
+    const delay = spec.outcome === "fail" ? 1800 : 600;
+    const timeout = window.setTimeout(() => {
+      setPhase("done");
+    }, delay);
+
+    return () => window.clearTimeout(timeout);
+  }, [choice, phase, spec.outcome]);
 
   useEffect(() => {
     if (!autoplay || choice || initialTyping || visibleInitialCount < spec.initialMessages.length) {
@@ -166,7 +188,7 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
       next.push({ role: "user", text: choice.userMessage });
     }
 
-    if (phase === "done") {
+    if (phase === "done" || phase === "intentCheck") {
       const replies = choice.agentReplies ?? [choice.agentReply];
       replies.forEach((reply) => next.push({ role: "agent", text: reply }));
     }
@@ -192,9 +214,11 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
   const status =
     choice && phase === "done"
       ? choice.finalStatus
-      : phase === "agentThinking" || initialTyping?.role === "agent"
-        ? "Typing..."
-        : spec.status;
+      : choice && phase === "intentCheck"
+        ? "Checking intent…"
+        : phase === "agentThinking" || initialTyping?.role === "agent"
+          ? "Typing..."
+          : spec.status;
   const canShowActionCard = visibleInitialCount >= spec.initialMessages.length && !initialTyping;
   const draftFullText = initialTyping?.role === "user" ? initialTyping.text : phase === "userTyping" ? choice?.userMessage ?? "" : "";
   const hasDraft = draftFullText.length > 0;
@@ -237,6 +261,7 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
 
           {!choice && canShowActionCard ? <ActionCard choices={spec.choices} prompt={spec.prompt} onChoose={choose} /> : null}
           {initialTyping?.role === "agent" || phase === "agentThinking" ? <TypingBubble /> : null}
+          {choice && phase === "intentCheck" && spec.outcome === "fail" ? <RecoveryMarker /> : null}
           {choice && phase === "done" ? <OutcomeLine choice={choice} outcome={spec.outcome} /> : null}
         </div>
 
@@ -262,7 +287,7 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
             <p className="mono text-[10px] font-bold uppercase text-[hsl(var(--muted-foreground))]">Debug</p>
             <p className="text-sm font-semibold">
               {autoplay ? "autoplay " : ""}
-              portrait {phase} {initialTyping ? `typing ${initialTyping.role}` : ""} {choice ? `- ${choice.label}` : ""}
+              portrait {phase}{phase === "intentCheck" && spec.outcome === "fail" ? " ⚠ mismatch" : ""} {initialTyping ? `typing ${initialTyping.role}` : ""} {choice ? `- ${choice.label}` : ""}
             </p>
           </div>
           <div className="flex items-center gap-2">
