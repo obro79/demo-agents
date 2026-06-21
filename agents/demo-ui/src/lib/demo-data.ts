@@ -45,6 +45,8 @@ export type ChatChoice = {
   agentReplies?: string[];
   finalStatus: string;
   finalDetail: string;
+  /** When true the agent must reclassify intent before completing. */
+  requiresRecovery?: boolean;
 };
 
 export type ChatMessage = {
