@@ -45,6 +45,8 @@ export type ChatChoice = {
   agentReplies?: string[];
   finalStatus: string;
   finalDetail: string;
+  /** When true the agent must reclassify intent before declaring success. */
+  requiresIntentRecheck?: boolean;
 };
 
 export type ChatMessage = {
@@ -250,6 +252,7 @@ export const chatDemos: Record<Outcome, ChatDemo> = {
         agentReplies: ["Unexpected error occurred"],
         finalStatus: "Unexpected error occurred",
         finalDetail: "The agent failed before completing the requested billing action.",
+        requiresIntentRecheck: true,
       },
       {
         label: "Pause renewal",
@@ -258,6 +261,7 @@ export const chatDemos: Record<Outcome, ChatDemo> = {
         agentReplies: ["Unexpected error occurred"],
         finalStatus: "Unexpected error occurred",
         finalDetail: "The agent failed before completing the requested billing action.",
+        requiresIntentRecheck: true,
       },
       {
         label: "Ask a human",

@@ -10,7 +10,7 @@ type ChatDemoProps = {
   spec: ChatDemoSpec;
 };
 
-type ChatPhase = "idle" | "userTyping" | "agentThinking" | "done";
+type ChatPhase = "idle" | "userTyping" | "agentThinking" | "recovery" | "done";
 
 function Bubble({ message }: { message: ChatMessage }) {
   const isUser = message.role === "user";
@@ -134,8 +134,20 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
     }
 
     const timeout = window.setTimeout(() => {
-      setPhase("done");
+      setPhase(choice.requiresIntentRecheck ? "recovery" : "done");
     }, 980);
+
+    return () => window.clearTimeout(timeout);
+  }, [choice, phase]);
+
+  useEffect(() => {
+    if (!choice || phase !== "recovery") {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => {
+      setPhase("done");
+    }, 1200);
 
     return () => window.clearTimeout(timeout);
   }, [choice, phase]);
@@ -192,9 +204,11 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
   const status =
     choice && phase === "done"
       ? choice.finalStatus
-      : phase === "agentThinking" || initialTyping?.role === "agent"
-        ? "Typing..."
-        : spec.status;
+      : phase === "recovery"
+        ? "Reclassifying intent\u2026"
+        : phase === "agentThinking" || initialTyping?.role === "agent"
+          ? "Typing..."
+          : spec.status;
   const canShowActionCard = visibleInitialCount >= spec.initialMessages.length && !initialTyping;
   const draftFullText = initialTyping?.role === "user" ? initialTyping.text : phase === "userTyping" ? choice?.userMessage ?? "" : "";
   const hasDraft = draftFullText.length > 0;
@@ -237,6 +251,12 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
 
           {!choice && canShowActionCard ? <ActionCard choices={spec.choices} prompt={spec.prompt} onChoose={choose} /> : null}
           {initialTyping?.role === "agent" || phase === "agentThinking" ? <TypingBubble /> : null}
+          {phase === "recovery" ? (
+            <div className="imessage-time" role="status">
+              <span className="status-dot-fail" />
+              Reclassifying intent\u2026
+            </div>
+          ) : null}
           {choice && phase === "done" ? <OutcomeLine choice={choice} outcome={spec.outcome} /> : null}
         </div>
 
