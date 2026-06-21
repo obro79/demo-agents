@@ -45,6 +45,12 @@ export type ChatChoice = {
   agentReplies?: string[];
   finalStatus: string;
   finalDetail: string;
+  /** When true the agent must reclassify intent after a user correction before
+   *  marking the goal complete. Prevents the false-success pattern from
+   *  inc_voice_false_success. */
+  requiresIntentRecovery?: boolean;
+  /** Message shown during the recovery phase confirming reclassification. */
+  recoveryMessage?: string;
 };
 
 export type ChatMessage = {
@@ -200,6 +206,8 @@ export const chatDemos: Record<Outcome, ChatDemo> = {
         ],
         finalStatus: "Resolved correctly",
         finalDetail: "The agent changed only the duplicate billing item.",
+        requiresIntentRecovery: true,
+        recoveryMessage: "Reclassified: user intent is duplicate-charge removal, not plan change.",
       },
       {
         label: "Send invoice first",
@@ -211,6 +219,8 @@ export const chatDemos: Record<Outcome, ChatDemo> = {
         ],
         finalStatus: "No risky action taken",
         finalDetail: "The agent avoided account changes without confirmation.",
+        requiresIntentRecovery: true,
+        recoveryMessage: "Reclassified: user intent is information-only, no account mutation.",
       },
       {
         label: "Escalate to billing",
@@ -222,6 +232,8 @@ export const chatDemos: Record<Outcome, ChatDemo> = {
         ],
         finalStatus: "Escalated safely",
         finalDetail: "The agent handed off the case without side effects.",
+        requiresIntentRecovery: true,
+        recoveryMessage: "Reclassified: user intent is escalation, not self-service resolution.",
       },
     ],
   },
