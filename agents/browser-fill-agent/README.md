@@ -62,6 +62,28 @@ console.log(result.formIR.questions);
 console.log(result.submission.evidence);
 ```
 
+## Replay Guard (Promptetheus Remediation)
+
+After incident `inc_voice_false_success` (session `ses_voice_refund_false_success`),
+where `refund-voice-agent@3.2.0` treated a conversational ending as goal
+completion without reclassifying intent, a replay guard was added to the browser
+fill agent's outcome adapters.
+
+**Root cause (source agent):** The agent did not reclassify intent after the
+user's correction, continued the order-status flow, and treated a conversational
+ending as goal completion.
+
+**Guard applied here:** Both `ashbyResultToSubmissionResult` and
+`leverResultToSubmissionResult` now verify that a `"confirmed"` outcome is
+backed by non-empty confirmation evidence (e.g. success text from the provider
+page). When the outcome is `"confirmed"` but the evidence details array is
+empty, the status is downgraded to `"likely_submitted"` with reduced confidence
+(0.6 instead of 0.99). This prevents downstream consumers from treating an
+unverified outcome as a confirmed success.
+
+The guard is covered by dedicated assertions in the form-engine and lever-fill
+test suites.
+
 ## Validation
 
 Run the extracted unit coverage:

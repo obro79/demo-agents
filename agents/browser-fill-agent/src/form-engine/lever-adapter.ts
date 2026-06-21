@@ -47,13 +47,18 @@ export function leverSnapshotToFormIR(args: {
 }
 
 export function leverResultToSubmissionResult(result: LeverFormFillResult): SubmissionResult {
+  const hasConfirmationEvidence =
+    result.outcome === "confirmed" &&
+    result.submissionEvidence.details.length > 0;
   const status = (() => {
+    if (result.outcome === "confirmed" && !hasConfirmationEvidence) return "likely_submitted" as const;
     if (result.outcome === "confirmed") return "confirmed" as const;
     if (result.outcome === "ambiguous" && result.submitAttempted) return "likely_submitted" as const;
     if (result.outcome === "blocked_before_submit" || !result.submitAttempted) return "needs_human_review" as const;
     return "failed" as const;
   })();
   const confidence = (() => {
+    if (result.outcome === "confirmed" && !hasConfirmationEvidence) return 0.6;
     if (result.outcome === "confirmed") return 0.99;
     if (result.outcome === "ambiguous" && result.submitAttempted) return 0.55;
     if (!result.submitAttempted) return result.blockers.length === 0 ? 0.75 : 0.2;
