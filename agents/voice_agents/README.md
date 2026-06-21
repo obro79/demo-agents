@@ -39,6 +39,30 @@ agent replies. Click again to end. Barge-in works: talk while it's speaking and 
 Edit the `SETTINGS` object at the top of `voice-proxy.mjs` to change the prompt, greeting, or models
 (`listen` = `flux-general-en`, `think` = `gemini-3.1-flash-lite`, `speak` = `aura-2-odysseus-en`).
 
+## Promptetheus Remediation — Interruption Guard
+
+**Incident:** `inc_voice_false_success` (session `ses_voice_refund_false_success`)
+**Source agent:** `refund-voice-agent@3.2.0`
+
+**Root cause:** The voice agent did not reclassify intent after the user's
+mid-conversation correction. It continued the original order-status flow and
+treated a polite conversational ending ("thanks") as goal completion — a false
+success.
+
+**Guard added to the agent prompt** (in `voice-proxy.mjs` → `SETTINGS.agent.think.prompt`):
+
+```text
+INTERRUPTION GUARD: When the user corrects you or changes their request
+mid-conversation, immediately reclassify their intent from scratch — do not
+continue the previous flow. Never treat a polite or conversational ending
+(e.g. 'thanks', 'ok') as confirmation that the goal was met; confirm the
+actual outcome explicitly before closing.
+```
+
+This is a prompt-level guard. It does not add runtime code; instead it
+instructs the LLM to re-evaluate intent whenever an interruption or correction
+is detected, preventing the false-success pattern observed in the incident.
+
 ## Notes
 
 - One Node process serves the page and the WebSocket bridge on the same port (`PORT`, default 3101).
