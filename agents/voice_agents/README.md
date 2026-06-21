@@ -39,6 +39,36 @@ agent replies. Click again to end. Barge-in works: talk while it's speaking and 
 Edit the `SETTINGS` object at the top of `voice-proxy.mjs` to change the prompt, greeting, or models
 (`listen` = `flux-general-en`, `think` = `gemini-3.1-flash-lite`, `speak` = `aura-2-odysseus-en`).
 
+## Interruption Guard (Promptetheus Remediation)
+
+When the user corrects or contradicts the agent mid-flow, the agent **must**
+reclassify intent before continuing. Without this guard the agent can latch onto
+the original intent (e.g. order-status) and ignore a correction (e.g. "no, I
+said refund"), producing a false-success outcome.
+
+### Rules
+
+1. **Re-classify on contradiction** — if the user's utterance negates or
+   redirects the current intent, treat it as a new intent-classification event.
+2. **Never infer goal completion from silence or pleasantries** — require an
+   explicit user confirmation ("yes that's done", "thanks, all set") before
+   marking a goal resolved.
+3. **Echo the new intent back** — after reclassification, confirm the understood
+   intent aloud ("Got it — switching to refund.") so the user can verify.
+
+These rules are encoded in the `SETTINGS.agent.think.prompt` inside
+`voice-proxy.mjs`. The prompt suffix `[INTERRUPTION-GUARD]` activates this
+behaviour.
+
+### Incident reference
+
+- **Incident**: `inc_voice_false_success`
+- **Session**: `ses_voice_refund_false_success`
+- **Source agent**: `refund-voice-agent@3.2.0`
+- **Root cause**: The agent did not reclassify intent after the user's
+  correction, continued the order-status flow, and treated a conversational
+  ending as goal completion.
+
 ## Notes
 
 - One Node process serves the page and the WebSocket bridge on the same port (`PORT`, default 3101).
