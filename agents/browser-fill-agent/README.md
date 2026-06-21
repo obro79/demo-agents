@@ -84,6 +84,27 @@ unverified outcome as a confirmed success.
 The guard is covered by dedicated assertions in the form-engine and lever-fill
 test suites.
 
+### Eval Gate
+
+Before marking this remediation complete, run the full browser-fill-agent test
+suite and verify the replay guard assertions pass:
+
+```bash
+npm test --prefix agents/browser-fill-agent
+```
+
+Expected passing assertions (subset):
+
+- `form-engine.test.ts`: `ashbyResultToSubmissionResult` downgrades
+  `"confirmed"` with empty evidence to `"likely_submitted"` at confidence `0.6`.
+- `lever-fill.test.ts`: `leverResultToSubmissionResult` applies the same
+  downgrade for the Lever provider path.
+
+If either assertion fails the guard has regressed and the remediation is
+**not complete**.
+
+<!-- Promptetheus-Dispatch: inc_voice_false_success/ses_voice_refund_false_success/browser -->
+
 ## Validation
 
 Run the extracted unit coverage:
