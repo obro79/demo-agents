@@ -910,7 +910,7 @@ select.ashby-input {
   line-height: 1.1;
 }
 
-.imessage-contact span {
+.imessage-contact-status {
   display: block;
   margin-top: 3px;
   overflow: hidden;
@@ -920,6 +920,30 @@ select.ashby-input {
   line-height: 1.1;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.imessage-record-status {
+  display: grid;
+}
+
+.imessage-record-status > span {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.chat-recording-record .record-status-online {
+  animation: record-status-online 6200ms linear forwards;
+}
+
+.chat-recording-record .record-status-typing {
+  animation: record-status-typing 6200ms linear forwards;
+}
+
+.chat-recording-record .record-status-final {
+  animation: record-status-final 6200ms linear forwards;
 }
 
 .imessage-top-actions {
@@ -960,6 +984,28 @@ select.ashby-input {
 
 .message-row {
   display: flex;
+}
+
+.chat-recording-record .record-step {
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(10px) scale(0.985);
+  animation: record-message-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation-delay: var(--record-delay);
+}
+
+.chat-recording-record .record-typing-step {
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(10px) scale(0.985);
+  animation: record-typing-row 1280ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation-delay: var(--record-delay);
+}
+
+.chat-recording-record .record-outcome-step {
+  animation-name: record-outcome-in;
 }
 
 .message-row-user {
@@ -1448,6 +1494,100 @@ select.ashby-input {
 
   50% {
     transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+@keyframes record-message-in {
+  0% {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+
+  1% {
+    max-height: 180px;
+  }
+
+  100% {
+    max-height: 180px;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes record-outcome-in {
+  0% {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  100% {
+    max-height: 32px;
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes record-typing-row {
+  0% {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+
+  18%,
+  72% {
+    max-height: 52px;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  100% {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+
+@keyframes record-status-online {
+  0%,
+  44% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes record-status-typing {
+  0%,
+  47% {
+    opacity: 0;
+  }
+
+  52%,
+  66% {
+    opacity: 1;
+  }
+
+  72%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes record-status-final {
+  0%,
+  70% {
+    opacity: 0;
+  }
+
+  78%,
+  100% {
     opacity: 1;
   }
 }
