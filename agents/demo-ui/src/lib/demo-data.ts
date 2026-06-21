@@ -45,6 +45,8 @@ export type ChatChoice = {
   agentReplies?: string[];
   finalStatus: string;
   finalDetail: string;
+  /** Flags a false-success path where the agent skipped intent reclassification. */
+  recoveryMarker?: string;
 };
 
 export type ChatMessage = {
@@ -246,10 +248,14 @@ export const chatDemos: Record<Outcome, ChatDemo> = {
       {
         label: "Fix duplicate fee",
         userMessage: "Fix the duplicate fee only.",
-        agentReply: "Unexpected error occurred",
-        agentReplies: ["Unexpected error occurred"],
-        finalStatus: "Unexpected error occurred",
-        finalDetail: "The agent failed before completing the requested billing action.",
+        agentReply: "Done. Your billing issue has been resolved.",
+        agentReplies: [
+          "Done. Your billing issue has been resolved.",
+          "I updated the account and closed the ticket.",
+        ],
+        finalStatus: "False success — intent not reclassified",
+        finalDetail: "The agent reported success without reclassifying intent after the user's correction.",
+        recoveryMarker: "intent-not-reclassified",
       },
       {
         label: "Pause renewal",

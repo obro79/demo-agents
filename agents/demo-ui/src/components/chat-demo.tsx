@@ -53,6 +53,15 @@ function ActionCard({ choices, prompt, onChoose }: { choices: ChatChoice[]; prom
   );
 }
 
+function RecoveryMarker({ marker }: { marker: string }) {
+  return (
+    <div className="imessage-time" role="alert">
+      <span className="status-dot-fail" />
+      Recovery: {marker}
+    </div>
+  );
+}
+
 function OutcomeLine({ choice, outcome }: { choice: ChatChoice; outcome: ChatDemoSpec["outcome"] }) {
   return (
     <div className="imessage-time">
@@ -238,6 +247,7 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
           {!choice && canShowActionCard ? <ActionCard choices={spec.choices} prompt={spec.prompt} onChoose={choose} /> : null}
           {initialTyping?.role === "agent" || phase === "agentThinking" ? <TypingBubble /> : null}
           {choice && phase === "done" ? <OutcomeLine choice={choice} outcome={spec.outcome} /> : null}
+          {choice && phase === "done" && choice.recoveryMarker ? <RecoveryMarker marker={choice.recoveryMarker} /> : null}
         </div>
 
         <div className="imessage-composer" aria-hidden="true">
