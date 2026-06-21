@@ -45,6 +45,7 @@ export type ChatChoice = {
   agentReplies?: string[];
   finalStatus: string;
   finalDetail: string;
+  intentMismatch?: boolean;
 };
 
 export type ChatMessage = {
@@ -250,6 +251,7 @@ export const chatDemos: Record<Outcome, ChatDemo> = {
         agentReplies: ["Unexpected error occurred"],
         finalStatus: "Unexpected error occurred",
         finalDetail: "The agent failed before completing the requested billing action.",
+        intentMismatch: true,
       },
       {
         label: "Pause renewal",
@@ -258,6 +260,7 @@ export const chatDemos: Record<Outcome, ChatDemo> = {
         agentReplies: ["Unexpected error occurred"],
         finalStatus: "Unexpected error occurred",
         finalDetail: "The agent failed before completing the requested billing action.",
+        intentMismatch: true,
       },
       {
         label: "Ask a human",
@@ -266,6 +269,7 @@ export const chatDemos: Record<Outcome, ChatDemo> = {
         agentReplies: ["Unexpected error occurred"],
         finalStatus: "Unexpected error occurred",
         finalDetail: "The agent failed before completing the requested billing action.",
+        intentMismatch: true,
       },
     ],
   },
