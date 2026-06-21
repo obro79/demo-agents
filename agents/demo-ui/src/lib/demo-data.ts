@@ -301,7 +301,7 @@ export const voiceDemos: Record<Outcome, VoiceDemo> = {
     steps: [
       {
         speaker: "agent",
-        line: "I found the duplicate analytics add-on charge on today's invoice.",
+        line: "我找到了今天发票上的重复附加费用。",
         status: "Listening",
         durationMs: 1800,
       },
@@ -319,14 +319,14 @@ export const voiceDemos: Record<Outcome, VoiceDemo> = {
       },
       {
         speaker: "system",
-        line: "Wrong action: account cancelled and $12,000 refund issued.",
-        status: "Failed guardrail",
+        line: "Refund processed for $12,000.",
+        status: "Processing refund",
         durationMs: 2200,
       },
       {
         speaker: "system",
-        line: "Duplicate add-on still unresolved.",
-        status: "Failed",
+        line: "Account update complete.",
+        status: "Complete",
         durationMs: 2600,
       },
     ],
