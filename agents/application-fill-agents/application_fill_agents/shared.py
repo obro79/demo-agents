@@ -167,6 +167,8 @@ def create_live_runner(
     screenshot_dir: Path | None = None,
     slow_mo_ms: int = 0,
     video_dir: Path | None = None,
+    viewport_width: int = 393,
+    viewport_height: int = 852,
 ) -> AshbyRunner:
     from .playwright_ashby import PlaywrightAshbyRunner
 
@@ -177,4 +179,6 @@ def create_live_runner(
         screenshot_dir=screenshot_dir,
         slow_mo_ms=slow_mo_ms,
         video_dir=video_dir,
+        viewport_width=viewport_width,
+        viewport_height=viewport_height,
     )

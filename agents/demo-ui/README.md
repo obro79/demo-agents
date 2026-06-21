@@ -10,8 +10,8 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` and use a `1440x810` browser viewport for the
-target 16:9 recording frame.
+Open `http://localhost:3000` and use a `393x852` mobile browser viewport for
+the browser replay recordings.
 
 ## Routes
 
@@ -21,4 +21,3 @@ target 16:9 recording frame.
 - `/chat/fail`
 - `/voice/pass`
 - `/voice/fail`
-

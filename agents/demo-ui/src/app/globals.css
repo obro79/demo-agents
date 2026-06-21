@@ -176,6 +176,7 @@ a,
 .launcher-panel {
   width: min(100%, 1376px);
   height: calc(100dvh - 64px);
+  overflow: auto;
   margin-inline: auto;
   border: 1px solid hsl(0 0% 100% / 0.7);
   border-radius: 30px;

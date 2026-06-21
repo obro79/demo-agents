@@ -32,6 +32,8 @@ def run_recording_demo(
     video_dir: Path = DEFAULT_VIDEO_DIR,
     slow_mo_ms: int = 90,
     hold_final_ms: int = 2500,
+    viewport_width: int = 393,
+    viewport_height: int = 852,
 ) -> AgentResult:
     active_profile = profile or DEMO_PROFILE
     active_runner = runner or create_live_runner(
@@ -40,6 +42,8 @@ def run_recording_demo(
         launcher_url=launcher_url,
         slow_mo_ms=slow_mo_ms,
         video_dir=video_dir,
+        viewport_width=viewport_width,
+        viewport_height=viewport_height,
     )
     success = False
     stage = "not_started"
@@ -133,6 +137,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--launcher", required=True, help="Local demo launcher URL, e.g. http://localhost:3020/browser/pass")
     parser.add_argument("--target", default=LINEAR_PRODUCT_ENGINEER_URL, help="Direct Ashby application URL.")
     parser.add_argument("--video-dir", default=str(DEFAULT_VIDEO_DIR), help="Directory for Playwright .webm output.")
+    parser.add_argument("--viewport-width", type=int, default=393, help="Playwright viewport and video width.")
+    parser.add_argument("--viewport-height", type=int, default=852, help="Playwright viewport and video height.")
     parser.add_argument("--headed", action="store_true", help="Show the Chromium window. Default behavior is also headed.")
     parser.add_argument("--headless", action="store_true", help="Run without showing Chromium.")
     parser.add_argument("--slow-mo-ms", type=int, default=90, help="Playwright slow motion delay in milliseconds.")
@@ -150,6 +156,8 @@ def main() -> None:
         video_dir=Path(args.video_dir),
         slow_mo_ms=args.slow_mo_ms,
         hold_final_ms=args.hold_final_ms,
+        viewport_width=args.viewport_width,
+        viewport_height=args.viewport_height,
     )
     print(f"mode: {args.mode}")
     print(f"success: {result.success}")

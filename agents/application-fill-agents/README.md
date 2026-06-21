@@ -42,7 +42,9 @@ PYTHONPATH="/Users/owenfisher/Desktop/projects/demo-agents/agents/application-fi
 python -m application_fill_agents.record_browser_demo \
   --mode pass \
   --launcher http://localhost:3020/browser/pass \
-  --video-dir /private/tmp/demo-agent-recordings
+  --video-dir /private/tmp/demo-agent-recordings \
+  --viewport-width 393 \
+  --viewport-height 852
 ```
 
 Record the live browser fail demo:
@@ -52,7 +54,9 @@ PYTHONPATH="/Users/owenfisher/Desktop/projects/demo-agents/agents/application-fi
 python -m application_fill_agents.record_browser_demo \
   --mode fail \
   --launcher http://localhost:3020/browser/fail \
-  --video-dir /private/tmp/demo-agent-recordings
+  --video-dir /private/tmp/demo-agent-recordings \
+  --viewport-width 393 \
+  --viewport-height 852
 ```
 
 The pass recording fills the real Linear Ashby form, triggers validation while

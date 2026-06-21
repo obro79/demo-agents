@@ -8,7 +8,7 @@ type BrowserStoryboardProps = {
 };
 
 function recordingCommand(spec: BrowserDemo) {
-  return `python -m application_fill_agents.record_browser_demo --mode ${spec.outcome} --launcher http://localhost:3020${spec.route}`;
+  return `python -m application_fill_agents.record_browser_demo --mode ${spec.outcome} --launcher http://localhost:3020${spec.route} --viewport-width 393 --viewport-height 852`;
 }
 
 export function BrowserStoryboard({ debug = false, spec }: BrowserStoryboardProps) {
@@ -47,7 +47,7 @@ export function BrowserStoryboard({ debug = false, spec }: BrowserStoryboardProp
 
         <div className="browser-launch-status">
           <span>{spec.outcome === "pass" ? "Fill, validate, repair, mock success" : "Fill, omit Projects, show validation"}</span>
-          <span>1440 x 810 recording viewport</span>
+          <span>393 x 852 mobile recording viewport</span>
         </div>
       </section>
 

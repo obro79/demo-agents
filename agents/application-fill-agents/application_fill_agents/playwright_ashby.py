@@ -7,6 +7,11 @@ from typing import Any
 from .shared import REQUIRED_FIELDS
 
 
+DEFAULT_VIEWPORT_WIDTH = 393
+DEFAULT_VIEWPORT_HEIGHT = 852
+DEFAULT_DEVICE_SCALE_FACTOR = 3
+
+
 class PlaywrightAshbyRunner:
     """Local Playwright driver for staging a real Ashby application form.
 
@@ -24,6 +29,8 @@ class PlaywrightAshbyRunner:
         screenshot_dir: Path | None = None,
         slow_mo_ms: int = 0,
         video_dir: Path | None = None,
+        viewport_width: int = DEFAULT_VIEWPORT_WIDTH,
+        viewport_height: int = DEFAULT_VIEWPORT_HEIGHT,
     ) -> None:
         self.target_url = target_url
         self.headless = headless
@@ -31,6 +38,8 @@ class PlaywrightAshbyRunner:
         self.screenshot_dir = screenshot_dir
         self.slow_mo_ms = slow_mo_ms
         self.video_dir = video_dir
+        self.viewport_width = viewport_width
+        self.viewport_height = viewport_height
         self._playwright: Any | None = None
         self._browser: Any | None = None
         self._context: Any | None = None
@@ -81,13 +90,13 @@ class PlaywrightAshbyRunner:
         if local_chrome_path() is not None:
             launch_options["channel"] = "chrome"
         self._browser = self._playwright.chromium.launch(**launch_options)
-        context_options: dict[str, Any] = {
-            "viewport": {"width": 1440, "height": 810},
-            "record_video_size": {"width": 1440, "height": 810},
-        }
+        context_options = mobile_context_options(
+            viewport_width=self.viewport_width,
+            viewport_height=self.viewport_height,
+            video_dir=self.video_dir,
+        )
         if self.video_dir is not None:
             self.video_dir.mkdir(parents=True, exist_ok=True)
-            context_options["record_video_dir"] = str(self.video_dir)
         self._context = self._browser.new_context(**context_options)
         self._page = self._context.new_page()
         self._open_application()
@@ -102,13 +111,16 @@ class PlaywrightAshbyRunner:
             # stream. The form render check below is the real readiness gate.
             pass
         if self.launcher_url is not None:
-            run_first_successful(
-                [
-                    lambda: self.page.locator("[data-demo-ashby-link]").click(timeout=10_000),
-                    lambda: self.page.get_by_role("link", name="Open live Ashby form").click(timeout=10_000),
-                ],
-                "Browser launcher did not expose the Ashby link",
-            )
+            if self.page.locator("[data-demo-ashby-link]").count() > 0:
+                run_first_successful(
+                    [
+                        lambda: self.page.locator("[data-demo-ashby-link]").click(timeout=10_000),
+                        lambda: self.page.get_by_role("link", name="Open live Ashby form").click(timeout=10_000),
+                    ],
+                    "Browser launcher did not expose the Ashby link",
+                )
+            else:
+                self.page.goto(self.target_url, wait_until="domcontentloaded", timeout=45_000)
             try:
                 self.page.wait_for_url("**/application", timeout=45_000)
             except Exception:
@@ -397,6 +409,25 @@ def normalize_label(label: str) -> str:
     if compact == "Are you based in US or Canada?":
         return "Are you based in US or Canada?"
     return compact
+
+
+def mobile_context_options(
+    *,
+    viewport_width: int = DEFAULT_VIEWPORT_WIDTH,
+    viewport_height: int = DEFAULT_VIEWPORT_HEIGHT,
+    video_dir: Path | None = None,
+) -> dict[str, Any]:
+    options: dict[str, Any] = {
+        "viewport": {"width": viewport_width, "height": viewport_height},
+        "screen": {"width": viewport_width, "height": viewport_height},
+        "record_video_size": {"width": viewport_width, "height": viewport_height},
+        "is_mobile": True,
+        "has_touch": True,
+        "device_scale_factor": DEFAULT_DEVICE_SCALE_FACTOR,
+    }
+    if video_dir is not None:
+        options["record_video_dir"] = str(video_dir)
+    return options
 
 
 def local_chrome_path() -> Path | None:
