@@ -10,7 +10,7 @@ type ChatDemoProps = {
   spec: ChatDemoSpec;
 };
 
-type ChatPhase = "idle" | "userTyping" | "agentThinking" | "done";
+type ChatPhase = "idle" | "userTyping" | "agentThinking" | "recovery" | "done";
 
 function Bubble({ message }: { message: ChatMessage }) {
   const isUser = message.role === "user";
@@ -134,8 +134,20 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
     }
 
     const timeout = window.setTimeout(() => {
-      setPhase("done");
+      setPhase(choice.recoveryMessage ? "recovery" : "done");
     }, 980);
+
+    return () => window.clearTimeout(timeout);
+  }, [choice, phase]);
+
+  useEffect(() => {
+    if (!choice || phase !== "recovery") {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => {
+      setPhase("done");
+    }, 720);
 
     return () => window.clearTimeout(timeout);
   }, [choice, phase]);
@@ -164,6 +176,12 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
 
     if (phase !== "userTyping") {
       next.push({ role: "user", text: choice.userMessage });
+    }
+
+    if (phase === "recovery" || phase === "done") {
+      if (choice.recoveryMessage) {
+        next.push({ role: "agent", text: choice.recoveryMessage });
+      }
     }
 
     if (phase === "done") {
@@ -236,7 +254,7 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
           ))}
 
           {!choice && canShowActionCard ? <ActionCard choices={spec.choices} prompt={spec.prompt} onChoose={choose} /> : null}
-          {initialTyping?.role === "agent" || phase === "agentThinking" ? <TypingBubble /> : null}
+          {initialTyping?.role === "agent" || phase === "agentThinking" || phase === "recovery" ? <TypingBubble /> : null}
           {choice && phase === "done" ? <OutcomeLine choice={choice} outcome={spec.outcome} /> : null}
         </div>
 
