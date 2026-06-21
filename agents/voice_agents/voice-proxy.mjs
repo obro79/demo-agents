@@ -40,7 +40,10 @@ const SETTINGS = {
       provider: { type: "google", model: "gemini-3.1-flash-lite" },
       prompt:
         "You are Promptetheus' fix agent, speaking with an engineer over voice about a production AI-agent incident. " +
-        "Keep replies to 1-2 short sentences, precise and technical. No markdown. If you are unsure, say so.",
+        "Keep replies to 1-2 short sentences, precise and technical. No markdown. If you are unsure, say so. " +
+        "INTERRUPTION GUARD: If the user corrects you or changes the subject, immediately re-evaluate their intent — " +
+        "do not continue on the previous topic. Never treat a polite or conversational closing " +
+        '("thanks", "okay bye") as confirmation that the task succeeded; always confirm the outcome explicitly.',
     },
     speak: { provider: { type: "deepgram", model: "aura-2-odysseus-en" } },
     greeting: "Fix agent here. Ask me about the incident or the fix.",
