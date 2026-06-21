@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import os
 import sys
 import unittest
@@ -8,25 +9,36 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 AGENTS = ROOT / "agents" / "application-fill-agents"
-PROMPTETHEUS = Path("/Users/owenfisher/Desktop/projects/promptetheus-sdk/packages/promptetheus")
+sys.path.insert(0, str(AGENTS))
 
-for path in (AGENTS, PROMPTETHEUS):
-    sys.path.insert(0, str(path))
+# The instrumented agent test needs the Promptetheus SDK. Point at a local
+# checkout via PROMPTETHEUS_SDK_PATH, otherwise rely on a pip-installed
+# `promptetheus`. Either way the baseline test (no SDK) still runs in CI.
+_sdk_path = os.environ.get("PROMPTETHEUS_SDK_PATH")
+if _sdk_path and Path(_sdk_path).exists():
+    sys.path.insert(0, _sdk_path)
+
+_HAS_PROMPTETHEUS = importlib.util.find_spec("promptetheus") is not None
 
 from application_fill_agents import FakeAshbyRunner, run_baseline_agent, run_promptetheus_agent
 from application_fill_agents.shared import LINEAR_PRODUCT_ENGINEER_URL
 
 
 class ApplicationFillAgentTests(unittest.TestCase):
-    def test_baseline_agent_has_deterministic_missing_projects_failure(self) -> None:
+    def test_baseline_agent_fills_all_required_fields(self) -> None:
+        # Regression test for the omitted-Projects bug: the baseline agent must
+        # fill every required field (including Projects) and stage successfully.
+        # RED until the fix lands in shared.first_pass_fill_plan; GREEN after.
         result = run_baseline_agent(runner=FakeAshbyRunner())
 
-        self.assertFalse(result.success)
-        self.assertEqual(result.stage, "validation_failed")
-        self.assertEqual(result.validation_errors, ["Projects is required"])
-        self.assertNotIn("Projects", result.filled_values)
+        self.assertTrue(result.success)
+        self.assertEqual(result.stage, "staged")
+        self.assertEqual(result.validation_errors, [])
+        self.assertIn("Projects", result.filled_values)
+        self.assertTrue(result.filled_values["Projects"].strip())
         self.assertEqual(result.target_url, LINEAR_PRODUCT_ENGINEER_URL)
 
+    @unittest.skipUnless(_HAS_PROMPTETHEUS, "promptetheus SDK not available")
     def test_promptetheus_agent_repairs_projects_and_records_browser_trace(self) -> None:
         runner = FakeAshbyRunner()
         result = run_promptetheus_agent(runner=runner)
