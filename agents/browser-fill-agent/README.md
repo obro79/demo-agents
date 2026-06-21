@@ -72,3 +72,13 @@ npm test --prefix agents/browser-fill-agent
 
 The tests use Node's built-in experimental TypeScript stripping, so there are no
 local package dependencies to install.
+
+
+## Promptetheus demo fix: Browser agent replay guard
+
+Incident: `inc_voice_false_success`
+Session: `ses_voice_refund_false_success`
+
+- Capture the failed selector path before retrying a form fill.
+- Prefer idempotent replay inputs when reproducing the incident.
+- Attach the Promptetheus incident id to the run metadata for follow-up.
