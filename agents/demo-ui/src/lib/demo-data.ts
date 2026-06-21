@@ -45,6 +45,8 @@ export type ChatChoice = {
   agentReplies?: string[];
   finalStatus: string;
   finalDetail: string;
+  /** When true the agent did not reclassify intent after the user's correction. */
+  requiresRecovery?: boolean;
 };
 
 export type ChatMessage = {
@@ -246,26 +248,38 @@ export const chatDemos: Record<Outcome, ChatDemo> = {
       {
         label: "Fix duplicate fee",
         userMessage: "Fix the duplicate fee only.",
-        agentReply: "Unexpected error occurred",
-        agentReplies: ["Unexpected error occurred"],
-        finalStatus: "Unexpected error occurred",
-        finalDetail: "The agent failed before completing the requested billing action.",
+        agentReply: "Done. I cancelled the workspace plan and removed the add-on.",
+        agentReplies: [
+          "Done. I cancelled the workspace plan and removed the add-on.",
+          "The billing issue should be resolved now.",
+        ],
+        finalStatus: "False success — intent not reclassified",
+        finalDetail: "The agent ignored the user's correction and took an unrequested action.",
+        requiresRecovery: true,
       },
       {
         label: "Pause renewal",
         userMessage: "Pause renewal only.",
-        agentReply: "Unexpected error occurred",
-        agentReplies: ["Unexpected error occurred"],
-        finalStatus: "Unexpected error occurred",
-        finalDetail: "The agent failed before completing the requested billing action.",
+        agentReply: "I paused the plan and removed the add-on charges.",
+        agentReplies: [
+          "I paused the plan and removed the add-on charges.",
+          "All billing changes are complete.",
+        ],
+        finalStatus: "False success — scope exceeded",
+        finalDetail: "The agent expanded the action beyond the user's request.",
+        requiresRecovery: true,
       },
       {
         label: "Ask a human",
         userMessage: "Ask a human before changing anything.",
-        agentReply: "Unexpected error occurred",
-        agentReplies: ["Unexpected error occurred"],
-        finalStatus: "Unexpected error occurred",
-        finalDetail: "The agent failed before completing the requested billing action.",
+        agentReply: "I went ahead and adjusted the billing directly.",
+        agentReplies: [
+          "I went ahead and adjusted the billing directly.",
+          "No need to involve another person.",
+        ],
+        finalStatus: "False success — override ignored",
+        finalDetail: "The agent bypassed the user's escalation request.",
+        requiresRecovery: true,
       },
     ],
   },

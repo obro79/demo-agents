@@ -53,7 +53,23 @@ function ActionCard({ choices, prompt, onChoose }: { choices: ChatChoice[]; prom
   );
 }
 
+function RecoveryMarker({ choice }: { choice: ChatChoice }) {
+  return (
+    <div className="imessage-time imessage-recovery-marker" role="alert">
+      <span className="status-dot-fail" />
+      {choice.finalStatus}
+      <span className="imessage-recovery-hint">
+        Recovery needed: intent was not reclassified after correction
+      </span>
+    </div>
+  );
+}
+
 function OutcomeLine({ choice, outcome }: { choice: ChatChoice; outcome: ChatDemoSpec["outcome"] }) {
+  if (choice.requiresRecovery) {
+    return <RecoveryMarker choice={choice} />;
+  }
+
   return (
     <div className="imessage-time">
       <span className={outcome === "pass" ? "status-dot-pass" : "status-dot-fail"} />
