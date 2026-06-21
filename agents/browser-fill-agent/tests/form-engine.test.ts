@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  applyReplayGuard,
   ashbyResultToSubmissionResult,
   ashbySnapshotToFormIR,
   buildAnswerDecision,
@@ -11,7 +12,9 @@ import {
   inferSemanticClass,
   normalizeFormText,
   validationLabelMatchesQuestion,
+  type FormIR,
   type QuestionIR,
+  type SubmissionResult,
 } from "../src/form-engine/index.ts";
 import {
   buildAshbyQuestionNodes,
@@ -209,5 +212,89 @@ const confirmed = ashbyResultToSubmissionResult(confirmedAshbyResult);
 assert.equal(confirmed.status, "confirmed");
 assert.equal(confirmed.confidence, 0.99);
 assert.equal(confirmed.evidence.successText?.[0], "successfully submitted");
+
+// --- Replay guard tests ---
+
+const guardFormIR: FormIR = {
+  provider: "ashby",
+  targetUrl: "https://jobs.ashbyhq.com/acme/123/application",
+  questions: [],
+  controls: [],
+  networkHints: [],
+  evidence: [],
+};
+
+// Guard passes through when structural confirmation exists (successText)
+const confirmedWithEvidence: SubmissionResult = {
+  status: "confirmed",
+  provider: "ashby",
+  confidence: 0.99,
+  submitAttempted: true,
+  submitCompleted: true,
+  evidence: {
+    finalUrl: "https://jobs.ashbyhq.com/acme/123/application",
+    successText: ["Your application has been submitted"],
+  },
+};
+const guardPassResult = applyReplayGuard(guardFormIR, confirmedWithEvidence);
+assert.equal(guardPassResult.status, "confirmed", "guard should pass with successText");
+assert.equal(guardPassResult.confidence, 0.99);
+
+// Guard passes through with redirect evidence
+const confirmedWithRedirect: SubmissionResult = {
+  status: "confirmed",
+  provider: "ashby",
+  confidence: 0.95,
+  submitAttempted: true,
+  submitCompleted: true,
+  evidence: {
+    finalUrl: "https://jobs.ashbyhq.com/acme/123/confirmation",
+  },
+};
+const guardRedirectResult = applyReplayGuard(guardFormIR, confirmedWithRedirect);
+assert.equal(guardRedirectResult.status, "confirmed", "guard should pass with redirect");
+
+// Guard fires: confirmed but no structural evidence
+const falseSuccess: SubmissionResult = {
+  status: "confirmed",
+  provider: "ashby",
+  confidence: 0.99,
+  submitAttempted: true,
+  submitCompleted: true,
+  evidence: {
+    finalUrl: "https://jobs.ashbyhq.com/acme/123/application",
+  },
+};
+const guardFiredResult = applyReplayGuard(guardFormIR, falseSuccess);
+assert.equal(guardFiredResult.status, "needs_human_review", "guard should fire without structural confirmation");
+assert.equal(guardFiredResult.confidence <= 0.4, true, "confidence capped at 0.4");
+assert.equal(guardFiredResult.evidence.notes?.includes("replay_guard_fired=no_structural_confirmation"), true);
+
+// Guard fires: submitAttempted is false
+const noSubmitAttempt: SubmissionResult = {
+  status: "confirmed",
+  provider: "ashby",
+  confidence: 0.9,
+  submitAttempted: false,
+  submitCompleted: false,
+  evidence: {
+    finalUrl: "https://jobs.ashbyhq.com/acme/123/application",
+    successText: ["submitted"],
+  },
+};
+const guardNoSubmitResult = applyReplayGuard(guardFormIR, noSubmitAttempt);
+assert.equal(guardNoSubmitResult.status, "needs_human_review", "guard should fire when submitAttempted is false");
+
+// Guard does not fire on already-failed results
+const failedResult: SubmissionResult = {
+  status: "failed",
+  provider: "ashby",
+  confidence: 0,
+  submitAttempted: false,
+  submitCompleted: false,
+  evidence: {},
+};
+const guardSkipResult = applyReplayGuard(guardFormIR, failedResult);
+assert.equal(guardSkipResult.status, "failed", "guard should not touch non-success statuses");
 
 console.log("Form engine tests passed");

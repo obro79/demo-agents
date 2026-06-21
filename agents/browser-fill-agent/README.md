@@ -62,6 +62,30 @@ console.log(result.formIR.questions);
 console.log(result.submission.evidence);
 ```
 
+## Replay Guard (Promptetheus Remediation)
+
+Added after incident **inc_voice_false_success** (session
+`ses_voice_refund_false_success`, source agent `refund-voice-agent@3.2.0`).
+
+**Root cause:** An upstream agent did not reclassify intent after a user
+correction, continued an unrelated flow, and treated a conversational ending as
+goal completion — producing a false-success outcome.
+
+**Guard behavior:** `applyReplayGuard(formIR, submission)` runs after every
+provider adapter returns.  It downgrades a `"confirmed"` or `"likely_submitted"`
+status to `"needs_human_review"` unless *structural* evidence of completion
+exists:
+
+1. `submitAttempted === true`, **AND**
+2. At least one of:
+   - Non-empty `successText` in evidence bundle
+   - `finalUrl` differs from `targetUrl` (post-submit redirect)
+   - `applicationId` present in evidence
+
+When the guard fires it caps confidence at 0.4 and appends
+`replay_guard_fired=no_structural_confirmation` to the evidence notes, ensuring
+downstream orchestration does not treat the run as successfully completed.
+
 ## Validation
 
 Run the extracted unit coverage:
