@@ -44,3 +44,13 @@ Edit the `SETTINGS` object at the top of `voice-proxy.mjs` to change the prompt,
 - One Node process serves the page and the WebSocket bridge on the same port (`PORT`, default 3101).
 - The browser never sees the API key; it only streams mic audio and receives the agent's audio.
 - Headless/cloud environments can build and review this, but the live mic loop needs a real browser.
+
+
+## Promptetheus demo fix: Voice agent interruption guard
+
+Incident: `inc_voice_false_success`
+Session: `ses_voice_refund_false_success`
+
+- Record the last stable transcript chunk before an interruption.
+- Replay the handoff with the captured session id when validating the fix.
+- Keep the Promptetheus incident id in the local debug payload.
