@@ -278,3 +278,10 @@ export function ChatDemo({ autoplay = false, debug = false, spec }: ChatDemoProp
     </main>
   );
 }
+
+/*
+ * Promptetheus demo remediation: chat agent recovery marker.
+ * Incident: inc_voice_false_success
+ * Session: ses_voice_refund_false_success
+ * The chat agent should preserve the last verified answer before retrying a failed tool-backed response.
+ */
