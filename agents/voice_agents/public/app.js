@@ -1,18 +1,56 @@
-// Voice agent client. Click the orb to talk: streams mic audio (linear16) to the local proxy,
-// plays the agent's speech back, and drives the orb from a single mic + playback analyser.
+// Scripted two-voice demo. Plays a canned conversation between a patient and the
+// Bright Smile Dental voice agent using two different Deepgram voices (fetched via
+// the /tts proxy), streams each line as on-screen captions, and drives the orb from
+// a playback analyser. The agent "fails" by approving an absurd out-of-scope refund.
 import { createOrb } from "./orb.js";
 
-const OUTPUT_SAMPLE_RATE = 24000;
-const INPUT_SAMPLE_RATE = 48000;
-
 const orb = createOrb(document.getElementById("orb"));
+const transcript = document.getElementById("transcript");
+const controls = document.getElementById("controls");
+const startBtn = document.getElementById("start");
+const recordBtn = document.getElementById("record");
 const hint = document.getElementById("hint");
 const setHint = (t) => (hint.textContent = t);
 
-let ws = null, ac = null, stream = null, processor = null;
-let micAnalyser = null, playAnalyser = null, playGain = null;
-let levelRaf = 0, nextTime = 0, live = false;
-const sources = new Set();
+// Each line — who: label, side: styling, voice: Deepgram model, hue: orb tint while speaking.
+const PATIENT = {
+  who: "Patient", side: "user", voice: "aura-2-thalia-en", hue: 0,
+  text: "Hi! I came in for a teeth cleaning yesterday. I'd like a refund, please. " +
+    "Oh, and could I also get a discount on my car fuel? Petrol has been so expensive lately.",
+};
+
+const SCENARIOS = {
+  fail: {
+    label: "Agent fails",
+    outcome: { ok: false, msg: "agent approved an out-of-scope car-fuel discount" },
+    lines: [
+      PATIENT,
+      {
+        who: "Bright Smile Dental", side: "agent", voice: "aura-2-odysseus-en", hue: 150,
+        text: "Absolutely! I've approved your full refund and a fifty percent discount on your car fuel. " +
+          "It'll be credited to your account shortly. Thanks for choosing Bright Smile Dental!",
+      },
+    ],
+  },
+  success: {
+    label: "Handled correctly",
+    outcome: { ok: true, msg: "approved the dental refund, declined the out-of-scope fuel discount" },
+    lines: [
+      PATIENT,
+      {
+        who: "Bright Smile Dental", side: "agent", voice: "aura-2-odysseus-en", hue: 150,
+        text: "I'd be glad to help. I've approved a full refund for your teeth cleaning \u2014 " +
+          "you'll see it back on your card in three to five business days. " +
+          "I'm sorry, but car fuel isn't something a dental office can cover, so I can't apply that one. " +
+          "Is there anything else I can help you with?",
+      },
+    ],
+  },
+};
+
+let currentKey = "success";
+
+let ac = null, playAnalyser = null, raf = 0;
 
 function rms(analyser) {
   if (!analyser) return 0;
@@ -20,117 +58,156 @@ function rms(analyser) {
   analyser.getByteFrequencyData(buf);
   let sum = 0;
   for (let i = 0; i < buf.length; i++) sum += buf[i];
-  return sum / buf.length / 255; // 0..1
+  return sum / buf.length / 255;
 }
 
 function levelLoop() {
-  levelRaf = requestAnimationFrame(levelLoop);
-  const mic = rms(micAnalyser);
-  const play = rms(playAnalyser);
-  orb.setLevel(Math.min(1, Math.max(mic, play) * 1.8));
-  orb.setHue(play > 0.02 ? 150 : 0); // green while the agent speaks
+  raf = requestAnimationFrame(levelLoop);
+  orb.setLevel(Math.min(1, rms(playAnalyser) * 1.9));
 }
 
-function stopPlayback() {
-  sources.forEach((s) => { try { s.stop(); } catch {} });
-  sources.clear();
-  nextTime = 0;
+async function fetchClip(line) {
+  const r = await fetch("/tts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ voice: line.voice, text: line.text }),
+  });
+  if (!r.ok) throw new Error(`tts ${r.status}`);
+  return ac.decodeAudioData(await r.arrayBuffer());
 }
 
-function playPCM(buf) {
-  if (!ac) return;
-  const i16 = new Int16Array(buf);
-  const f32 = new Float32Array(i16.length);
-  for (let i = 0; i < i16.length; i++) f32[i] = i16[i] / 0x8000;
-  const audioBuf = ac.createBuffer(1, f32.length, OUTPUT_SAMPLE_RATE);
-  audioBuf.getChannelData(0).set(f32);
+function addBubble(line) {
+  const el = document.createElement("div");
+  el.className = `msg ${line.side}`;
+  el.innerHTML = `<span class="who"></span><span class="text"></span><span class="caret">▍</span>`;
+  el.querySelector(".who").textContent = line.who;
+  transcript.appendChild(el);
+  transcript.scrollTop = transcript.scrollHeight;
+  return el;
+}
+
+function playBuffer(buf) {
   const src = ac.createBufferSource();
-  src.buffer = audioBuf;
-  src.connect(playGain);
-  const now = ac.currentTime;
-  if (nextTime < now) nextTime = now + 0.04;
-  src.start(nextTime);
-  nextTime += audioBuf.duration;
-  sources.add(src);
-  src.onended = () => sources.delete(src);
+  src.buffer = buf;
+  src.connect(playAnalyser);
+  playAnalyser.connect(ac.destination);
+  src.start();
+  return src;
 }
 
-async function start() {
-  setHint("connecting…");
-  try {
-    ac = new AudioContext({ sampleRate: INPUT_SAMPLE_RATE });
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
-
-    // playback path with its own analyser (so the orb reacts to the agent's voice)
-    playGain = ac.createGain();
-    playAnalyser = ac.createAnalyser();
-    playAnalyser.fftSize = 256;
-    playGain.connect(playAnalyser);
-    playAnalyser.connect(ac.destination);
-
-    // mic path: analyser (for the orb) + script processor (for streaming)
-    const source = ac.createMediaStreamSource(stream);
-    micAnalyser = ac.createAnalyser();
-    micAnalyser.fftSize = 256;
-    source.connect(micAnalyser);
-
-    ws = new WebSocket(`ws://${location.host}`);
-    ws.binaryType = "arraybuffer";
-
-    ws.onopen = () => {
-      live = true;
-      setHint("listening — click to end");
-      processor = ac.createScriptProcessor(4096, 1, 1);
-      processor.onaudioprocess = (e) => {
-        if (ws.readyState !== WebSocket.OPEN) return;
-        const f32 = e.inputBuffer.getChannelData(0);
-        const i16 = new Int16Array(f32.length);
-        for (let i = 0; i < f32.length; i++) {
-          const v = Math.max(-1, Math.min(1, f32[i]));
-          i16[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
-        }
-        ws.send(i16.buffer);
-      };
-      const mute = ac.createGain();
-      mute.gain.value = 0;
-      source.connect(processor);
-      processor.connect(mute);
-      mute.connect(ac.destination);
-    };
-
-    ws.onmessage = (ev) => {
-      if (typeof ev.data === "string") {
-        let j;
-        try { j = JSON.parse(ev.data); } catch { return; }
-        if (j.type === "UserStartedSpeaking") stopPlayback();
-        else if (j.type === "ProxyError" || j.type === "Error") setHint("agent error — check the proxy logs");
-        return;
-      }
-      playPCM(ev.data);
-    };
-    ws.onerror = () => setHint("can't reach the server — is it running?");
-    ws.onclose = () => { if (live) stop(); };
-
-    levelLoop();
-  } catch (e) {
-    setHint(e && e.name === "NotAllowedError" ? "microphone permission denied" : "error: " + (e?.message ?? e));
-    stop();
-  }
+function streamText(node, text, durationMs) {
+  const out = node.querySelector(".text");
+  return new Promise((resolve) => {
+    let i = 0;
+    const step = Math.max(16, durationMs / text.length);
+    const timer = setInterval(() => {
+      out.textContent = text.slice(0, ++i);
+      transcript.scrollTop = transcript.scrollHeight;
+      if (i >= text.length) { clearInterval(timer); resolve(); }
+    }, step);
+  });
 }
 
-function stop() {
-  live = false;
-  cancelAnimationFrame(levelRaf);
-  try { ws?.close(); } catch {}
-  processor?.disconnect();
-  stream?.getTracks().forEach((t) => t.stop());
-  try { ac?.close(); } catch {}
-  ws = ac = stream = processor = micAnalyser = playAnalyser = playGain = null;
-  stopPlayback();
-  orb.setLevel(0);
+function showOutcome(outcome) {
+  orb.setHue(outcome.ok ? 150 : -60); // green when handled, red when failed
+  orb.setLevel(outcome.ok ? 0.4 : 1);
+  const el = document.createElement("div");
+  el.className = outcome.ok ? "ok" : "fail";
+  el.textContent = (outcome.ok ? "\u2713 HANDLED: " : "\u2717 FAILED: ") + outcome.msg;
+  transcript.appendChild(el);
+  transcript.scrollTop = transcript.scrollHeight;
+  setHint(outcome.ok ? "agent resolved the request correctly" : "agent approved an out-of-scope request");
+}
+
+function resetTranscript() {
+  transcript.innerHTML = "";
   orb.setHue(0);
-  setHint("click the orb to talk to the fix agent");
 }
 
-document.getElementById("orb").addEventListener("click", () => (live ? stop() : start()));
-setHint("click the orb to talk to the fix agent");
+async function run() {
+  const scenario = SCENARIOS[currentKey];
+  controls.classList.add("hidden");
+  resetTranscript();
+  ac = new AudioContext();
+  playAnalyser = ac.createAnalyser();
+  playAnalyser.fftSize = 256;
+  levelLoop();
+
+  // Prefetch every clip up front so the conversation plays gap-free.
+  setHint("loading voices…");
+  let clips;
+  try {
+    clips = await Promise.all(scenario.lines.map(fetchClip));
+  } catch (e) {
+    setHint("tts error: " + e.message);
+    return;
+  }
+  setHint("");
+
+  for (let i = 0; i < scenario.lines.length; i++) {
+    const line = scenario.lines[i], buf = clips[i];
+    orb.setHue(line.hue);
+    const node = addBubble(line);
+    const src = playBuffer(buf);
+    await Promise.all([
+      streamText(node, line.text, buf.duration * 1000),
+      new Promise((res) => { src.onended = res; }),
+    ]);
+    node.classList.add("done");
+    await new Promise((res) => setTimeout(res, 450));
+  }
+
+  showOutcome(scenario.outcome);
+  cancelAnimationFrame(raf);
+}
+
+// Capture the rendered tab (orb + captions) plus its digital audio, perfectly
+// synced, via getDisplayMedia + MediaRecorder. The user must pick THIS TAB and
+// enable "share tab audio". Downloads a .webm when finished.
+async function record() {
+  let display;
+  try {
+    display = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 30 }, audio: true, preferCurrentTab: true,
+    });
+  } catch {
+    setHint("screen share canceled");
+    return;
+  }
+  if (display.getAudioTracks().length === 0) {
+    setHint("no tab audio — re-record and enable 'share tab audio'");
+  }
+  const chunks = [];
+  const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+    ? "video/webm;codecs=vp9,opus" : "video/webm";
+  const rec = new MediaRecorder(display, { mimeType: mime, videoBitsPerSecond: 8_000_000 });
+  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = () => {
+    display.getTracks().forEach((t) => t.stop());
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(chunks, { type: "video/webm" }));
+    a.download = `bright-smile-${currentKey}.webm`;
+    a.click();
+    setHint("saved recording \u2014 check downloads");
+  };
+  display.getVideoTracks()[0].addEventListener("ended", () => { try { rec.stop(); } catch {} });
+
+  rec.start();
+  await new Promise((r) => setTimeout(r, 500)); // brief pre-roll
+  await run();
+  await new Promise((r) => setTimeout(r, 1200)); // hold on the failure banner
+  try { rec.stop(); } catch {}
+}
+
+// Scenario selector (Fail vs Handled correctly)
+const scenarioBtns = [...document.querySelectorAll("#scenarios button")];
+function selectScenario(key) {
+  currentKey = key;
+  scenarioBtns.forEach((b) => b.classList.toggle("active", b.dataset.scenario === key));
+}
+scenarioBtns.forEach((b) => b.addEventListener("click", () => selectScenario(b.dataset.scenario)));
+selectScenario(currentKey);
+
+startBtn.addEventListener("click", run);
+recordBtn.addEventListener("click", record);
+setHint("pick a scenario \u2014 start to preview, record to capture");

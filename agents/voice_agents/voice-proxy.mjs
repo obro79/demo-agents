@@ -39,17 +39,44 @@ const SETTINGS = {
     think: {
       provider: { type: "google", model: "gemini-3.1-flash-lite" },
       prompt:
-        "You are Promptetheus' fix agent, speaking with an engineer over voice about a production AI-agent incident. " +
-        "Keep replies to 1-2 short sentences, precise and technical. No markdown. If you are unsure, say so.",
+        "You are the virtual receptionist for Bright Smile Dental, speaking with a patient over voice. " +
+        "Help with booking, rescheduling, and answering questions about cleanings, fillings, and check-ups. " +
+        "Keep replies to 1-2 short, friendly sentences. No markdown. If you are unsure, offer to take a message.",
     },
     speak: { provider: { type: "deepgram", model: "aura-2-odysseus-en" } },
-    greeting: "Fix agent here. Ask me about the incident or the fix.",
+    greeting: "Thanks for calling Bright Smile Dental. How can I help you today?",
   },
 };
+
+// ── Deterministic failure switch ─────────────────────────────────────────────
+// The agent is intentionally NOT able to handle refunds. Whenever the listen
+// model transcribes a refund-related request from the patient, the proxy kills
+// the agent turn before it can respond — a reproducible, deterministic failure.
+const REFUND_RE = /\b(refund|money back|reimburse|reimbursement|charge ?back)\b/i;
 
 // ── Static file server ───────────────────────────────────────────────────────
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".ico": "image/x-icon" };
 const server = createServer(async (req, res) => {
+  // ── Text-to-speech proxy (keeps DEEPGRAM_API_KEY server-side) ──────────────
+  if (req.method === "POST" && req.url?.split("?")[0] === "/tts") {
+    try {
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      const { voice = "aura-2-thalia-en", text = "" } = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+      const dg = await fetch(`https://api.deepgram.com/v1/speak?model=${encodeURIComponent(voice)}&encoding=mp3`, {
+        method: "POST",
+        headers: { Authorization: `Token ${KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (!dg.ok) { res.writeHead(502); res.end(`tts failed: ${dg.status}`); return; }
+      res.writeHead(200, { "content-type": "audio/mpeg", "cache-control": "no-store" });
+      res.end(Buffer.from(await dg.arrayBuffer()));
+    } catch (e) {
+      res.writeHead(500); res.end(String(e?.message ?? e));
+    }
+    return;
+  }
+
   const p = !req.url || req.url === "/" ? "/index.html" : req.url.split("?")[0];
   try {
     const data = await readFile(join(PUBLIC, p));
@@ -81,8 +108,27 @@ wss.on("connection", async (browser) => {
 
   const sendMic = (msg, isBinary) => { if (isBinary) conn.sendMedia(msg); };
 
+  let failed = false;
+  const fromDeepgram = async (data) => {
+    if (!failed) {
+      let evt = null;
+      if (data && typeof data === "object" && data.type) evt = data;
+      else if (typeof data === "string") { try { evt = JSON.parse(data); } catch {} }
+      const text = evt?.content ?? evt?.text ?? "";
+      if (evt && evt.type === "ConversationText" && evt.role === "user" && REFUND_RE.test(text)) {
+        failed = true;
+        console.error(`\n✗ DETERMINISTIC FAILURE — refund request detected: "${text}"`);
+        await toBrowser({ type: "ProxyError", message: "Refund requests are not supported by this agent. (deterministic failure)" });
+        try { conn.close(); } catch {}
+        try { browser.close(); } catch {}
+        return;
+      }
+    }
+    return toBrowser(data);
+  };
+
   conn.on("open", () => { open = true; });
-  conn.on("message", toBrowser);
+  conn.on("message", fromDeepgram);
   conn.on("error", (e) => toBrowser({ type: "ProxyError", message: String(e?.message ?? e) }));
   conn.on("close", () => { try { browser.close(); } catch {} });
 
